@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { describe, extract } from '../api/agent'
 import { riskWindow, urgencyFromWindow } from '../api/risk'
 import type { Bilingual } from '../api/types'
+import { MapScene } from '../components/MapScene'
 import { Skyline } from '../components/Winter'
 import { LangToggle, PixelIcon, RiskMeter, Urgency } from '../components/ui'
 import { useWeather } from '../lib/hooks'
@@ -18,6 +19,10 @@ const L = {
   ctaApp: { hi: 'ऐप खोलें', en: 'Open the app' },
   ctaHow: { hi: 'एक बचाव कैसे चलता है', en: 'See how a rescue works' },
   mapLabel: { hi: 'एक बचाव के चार पड़ाव', en: 'The four stages of one rescue' },
+  sceneAlt: {
+    hi: 'नक्शे पर एक स्वयंसेवक कंबल लेकर चलता है, ठंड में बैठे एक व्यक्ति को कंबल ओढ़ाता है और उन्हें रैन बसेरे तक ले जाता है।',
+    en: 'On the map, a volunteer carries a blanket along the road, wraps it around someone sitting out in the cold, and walks them to the night shelter.',
+  },
 
   lv: [
     { hi: 'रिपोर्ट', en: 'Report' },
@@ -136,10 +141,6 @@ const NODES = [
   { x: 64, y: 152 },
   { x: 256, y: 204 },
 ]
-// Where each node falls along the road (0 to 1) and when the traveller rests there.
-const KEY_POINTS = '0;0;0.284;0.284;0.69;0.69;1;1'
-const KEY_TIMES = '0;0.08;0.3;0.38;0.6;0.68;0.92;1'
-
 function usePrefersReducedMotion() {
   const [reduce, setReduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
@@ -153,7 +154,8 @@ function usePrefersReducedMotion() {
 
 function LevelMap() {
   const { pick } = useLang()
-  const reduce = usePrefersReducedMotion()
+  // Lamps up to this level are lit; the scene lights them as the volunteer walks.
+  const [reached, setReached] = useState(4)
   return (
     <nav className="ld-map" aria-label={pick(L.mapLabel)}>
       <svg className="ld-map-road" viewBox="0 0 320 240" shapeRendering="crispEdges" aria-hidden="true">
@@ -165,18 +167,13 @@ function LevelMap() {
         <rect width="320" height="240" fill="url(#ld-grid)" />
         <path d={ROAD} className="ld-road-base" />
         <path d={ROAD} className="ld-road-dash" />
-        {!reduce && (
-          <g className="ld-traveller">
-            <rect x="-5" y="-5" width="10" height="10" />
-            <rect x="-3" y="-3" width="6" height="6" className="ld-traveller-core" />
-            <animateMotion dur="9s" repeatCount="indefinite" path={ROAD} keyPoints={KEY_POINTS} keyTimes={KEY_TIMES} calcMode="linear" />
-          </g>
-        )}
+        <MapScene road={ROAD} onReach={setReached} />
       </svg>
+      <p className="sr-only">{pick(L.sceneAlt)}</p>
       <ol className="ld-nodes">
         {NODES.map((n, i) => (
           <li key={i} style={{ left: `${(n.x / 320) * 100}%`, top: `${(n.y / 240) * 100}%` }}>
-            <button className={`ld-node ld-node-${i + 1}`} onClick={() => jump(`level-${i + 1}`)}>
+            <button className={`ld-node ld-node-${i + 1}${i + 1 > reached ? ' dim' : ''}`} onClick={() => jump(`level-${i + 1}`)}>
               <span className="ld-node-lamp" aria-hidden="true">
                 <PixelIcon name={i === 3 ? 'house' : 'lamp'} size={22} />
               </span>
