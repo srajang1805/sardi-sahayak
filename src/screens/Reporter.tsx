@@ -39,6 +39,18 @@ export function Reporter() {
   // Fetch the greeting's audio ahead, so the call answers the moment it's tapped.
   useEffect(() => preloadSpeech(greeting, lang, greetingFile), [greeting, lang, greetingFile])
 
+  // Sahayak answers as the screen opens, like a helpline picking up. Browsers allow that once
+  // the person has tapped something on the site (the landing page's button, say); if not,
+  // the call button below starts it.
+  const autoGreeted = useRef(false)
+  useEffect(() => {
+    if (autoGreeted.current || turns.length > 0 || myId) return
+    autoGreeted.current = true
+    speak(greeting, lang, greetingFile, true).then((r) => {
+      if (r === 'played') setTurns((x) => (x.length ? x : [{ who: 'sahayak', text: greetingText }]))
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Like ringing a helpline: Sahayak answers and explains how this works. */
   function startCall() {
     primeVoice()

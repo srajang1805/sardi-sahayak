@@ -27,3 +27,4 @@ dist-ssr
 /amplify.local.json
 /.amplify/
 /dist-server/
+/voice-samples/

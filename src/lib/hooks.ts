@@ -253,11 +253,18 @@ export function preloadSpeech(text: string, lang: Lang, file?: string) {
 }
 
 /**
- * Speaks a line in Polly's Kajal voice, from a ready recording (`file`) when there is one;
- * the phone's own voice if neither works.
+ * Speaks a line in Sahayak's voice (Polly), from a ready recording (`file`) when there is
+ * one; the phone's own voice if neither works.
+ *
+ * `auto`: nobody tapped just now (the greeting when the screen opens). The browser may refuse
+ * sound then; the result is 'blocked' and nothing is spoken, so the screen can offer a button.
  */
-export async function speak(text: string, lang: Lang, file?: string) {
-  if (useMock) return speakOnPhone(text, lang)
+export async function speak(text: string, lang: Lang, file?: string, auto = false): Promise<'played' | 'blocked'> {
+  if (auto && navigator.userActivation && !navigator.userActivation.hasBeenActive) return 'blocked'
+  if (useMock) {
+    speakOnPhone(text, lang)
+    return 'played'
+  }
   try {
     const blob = await clip(text, lang, file)
     stopVoice()
@@ -268,8 +275,11 @@ export async function speak(text: string, lang: Lang, file?: string) {
     p.src = url
     if (old) URL.revokeObjectURL(old)
     await p.play()
-  } catch {
+    return 'played'
+  } catch (err) {
+    if (auto && err instanceof DOMException && err.name === 'NotAllowedError') return 'blocked'
     speakOnPhone(text, lang)
+    return 'played'
   }
 }
 

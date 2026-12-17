@@ -1,4 +1,4 @@
-// Records Sahayak's greetings with Amazon Polly (Kajal, generative) into public/voice/, so a
+// Records Sahayak's greetings with Amazon Polly (Kiara, generative) into public/voice/, so a
 // call answers at once. Run after editing src/api/greetings.ts: npm run voice:greetings
 import { writeFileSync } from 'node:fs'
 import { PollyClient, SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
@@ -13,7 +13,7 @@ for (const mode of ['report', 'bed'] as const) {
     const out = await polly.send(
       new SynthesizeSpeechCommand({
         Engine: 'generative',
-        VoiceId: 'Kajal',
+        VoiceId: 'Kiara',
         LanguageCode: lang === 'hi' ? 'hi-IN' : 'en-IN',
         OutputFormat: 'mp3',
         Text: text,

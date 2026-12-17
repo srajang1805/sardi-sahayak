@@ -1,8 +1,8 @@
 import { PollyClient, SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
 
 /**
- * Sahayak's spoken replies: Amazon Polly's Kajal, who speaks Hindi and Indian English. The
- * generative engine sounds the most like a person on a helpline; neural is the fallback.
+ * Sahayak's spoken replies: Amazon Polly's Kiara (generative), who speaks Hindi and Indian
+ * English most like a person on a helpline. Kajal on the neural engine is the fallback.
  * Replies repeat a lot ("मदद भेज रहे हैं…"), so recent clips are kept in memory.
  */
 
@@ -20,7 +20,7 @@ export async function speech(text: string, lang: 'hi' | 'en'): Promise<Uint8Arra
     polly.send(
       new SynthesizeSpeechCommand({
         Engine: engine,
-        VoiceId: 'Kajal',
+        VoiceId: engine === 'generative' ? 'Kiara' : 'Kajal',
         LanguageCode: lang === 'hi' ? 'hi-IN' : 'en-IN',
         OutputFormat: 'mp3',
         Text: text,
