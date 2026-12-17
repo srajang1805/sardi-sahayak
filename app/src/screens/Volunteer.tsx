@@ -4,6 +4,7 @@ import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from 
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { Skyline } from '../components/Winter'
+import { Kohra, coldness, thaw } from '../components/Kohra'
 import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
 import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -146,6 +147,8 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
 
   return (
     <div className="screen volunteer">
+      {/* On this phone the frost follows the rescue in front of the volunteer. */}
+      <Kohra level={focus && focus.st.state !== 'closed' ? coldness(focus.r, now) : 0} />
       <TopBar>
         <button className="who-chip" onClick={onSwitch} title={t('switchVolunteer')}>
           {pick(me.name)}
@@ -327,7 +330,14 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
             <fieldset className="outcomes" disabled={pending}>
               <legend>{t('howEnded')}</legend>
               {OUTCOMES.map((o) => (
-                <button key={o} className={`btn outcome outcome-${o}`} onClick={() => run(() => api.close(r.id, me.id, o))}>
+                <button
+                  key={o}
+                  className={`btn outcome outcome-${o}`}
+                  onClick={(e) => {
+                    if (o === 'blanket' || o === 'shelter') thaw(e.clientX, e.clientY)
+                    run(() => api.close(r.id, me.id, o))
+                  }}
+                >
                   {t(`out_${o}`)}
                 </button>
               ))}

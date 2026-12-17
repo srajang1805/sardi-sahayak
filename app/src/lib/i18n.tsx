@@ -6,6 +6,10 @@ const STRINGS = {
   switchTo: { hi: 'English में देखें', en: 'हिंदी में देखें' },
   tempSource: { hi: 'दिल्ली, अभी', en: 'Delhi, now' },
   coldNight: { hi: 'डेमो ठंडी रात', en: 'Demo cold night' },
+  kohraNote: {
+    hi: 'किनारों पर कोहरा: सबसे ज़रूरी बचाव का समय जितना कम बचा, उतना गहरा। कंबल या बिस्तर पहुँचते ही पिघलता है।',
+    en: 'Frost on the edges: the less time the most urgent rescue has left, the deeper it reaches. It melts when a blanket or a bed arrives.',
+  },
   coldNightLabel: { hi: 'डेमो ठंडी रात (4°C, हवा 12 km/h)', en: 'Demo cold night (4°C, wind 12 km/h)' },
   tempDemo: { hi: 'डेमो तापमान', en: 'demo temperature' },
 

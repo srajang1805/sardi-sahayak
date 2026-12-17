@@ -2401,3 +2401,46 @@ body::after {
     opacity: 0;
   }
 }
+
+/* ---- Kohra: frost that grows as time-to-danger runs out ---- */
+.kohra {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1050; /* over the map's edges, under the top bar */
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.kohra-in {
+  position: absolute;
+  z-index: 1;
+}
+.ld-map .ld-nodes {
+  z-index: 2; /* lamp labels stay above the frost */
+}
+.kohra-note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--soft);
+  border-left: 4px solid var(--cold);
+  padding-left: var(--s3);
+}
+.kohra-warmth {
+  position: fixed;
+  z-index: 1051;
+  width: 120vmax;
+  height: 120vmax;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(242 169 59 / 0.45), rgb(242 169 59 / 0.12) 55%, transparent);
+  opacity: 0;
+}
+
+.ctl-map {
+  position: relative;
+}
+.kohra-map {
+  z-index: 900; /* over Leaflet's tiles and markers, under its zoom buttons */
+}

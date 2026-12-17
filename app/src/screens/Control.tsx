@@ -5,6 +5,7 @@ import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { Skyline } from '../components/Winter'
+import { Kohra, coldness, thaw } from '../components/Kohra'
 import { PixelIcon, RiskBreakdown, RiskMeter, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -59,12 +60,16 @@ export function Control() {
 
   const mapRescues: MapRescue[] = rows.map(({ r, st }) => ({ id: r.id, urgency: r.urgency, area: r.area, exact: r.exact, accuracyM: r.accuracyM, state: st.state, mine: false, unseen: st.state === 'waiting' && r.seenBy.length === 0 }))
   const base = `${location.origin}${location.pathname}`
+  // The frost follows whichever open rescue is closest to its danger time.
+  const frost = Math.max(0, ...rows.filter((x) => x.st.state !== 'closed').map((x) => coldness(x.r, now)))
 
   return (
     <div className="screen control">
       <TopBar title={t('controlTitle').toUpperCase()} />
       <div className="ctl-grid">
         <section className="ctl-map">
+          {/* Frost lives on the map only, so it never sits on the text people act on. */}
+          <Kohra level={frost} depth={0.16} contained className="kohra-map" />
           <GeoMap tall rescues={mapRescues} shelters={state.shelters} pickups={state.pickups} selectedId={focus?.r.id} onSelect={setSelected} label={t('openRescues')} />
         </section>
 
@@ -202,6 +207,7 @@ export function Control() {
               )}
             </div>
           </section>
+          <p className="kohra-note">{t('kohraNote')}</p>
           <Skyline className="sky-side" />
           <SimNote />
         </aside>
@@ -273,7 +279,14 @@ function Actions({ r, st, state }: { r: Rescue; st: Status; state: DemoState }) 
             ))}
           </select>
         </label>
-        <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.close(r.id, 'control', outcome))}>
+        <button
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={(e) => {
+            if (outcome === 'blanket' || outcome === 'shelter') thaw(e.clientX, e.clientY)
+            run(() => api.close(r.id, 'control', outcome))
+          }}
+        >
           {t('closeBtn')}
         </button>
       </div>

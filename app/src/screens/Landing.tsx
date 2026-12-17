@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { describe, extract } from '../api/agent'
 import { riskWindow, urgencyFromWindow } from '../api/risk'
 import type { Bilingual } from '../api/types'
+import { Kohra } from '../components/Kohra'
 import { MapScene } from '../components/MapScene'
 import { Skyline } from '../components/Winter'
 import { LangToggle, PixelIcon, RiskMeter, Urgency } from '../components/ui'
@@ -169,6 +170,8 @@ function LevelMap() {
         <path d={ROAD} className="ld-road-dash" />
         <MapScene road={ROAD} onReach={setReached} />
       </svg>
+      {/* The frost on the map recedes lamp by lamp as the rescue reaches the person. */}
+      <Kohra level={1 - reached / 4} depth={0.16} contained />
       <p className="sr-only">{pick(L.sceneAlt)}</p>
       <ol className="ld-nodes">
         {NODES.map((n, i) => (
