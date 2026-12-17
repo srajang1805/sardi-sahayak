@@ -4,6 +4,7 @@ import { CLAIM_TIMEOUT_STEPS, ineligibleReason, rescueStatus, type Status } from
 import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
+import { Skyline } from '../components/Winter'
 import { PixelIcon, RiskBreakdown, RiskMeter, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -201,6 +202,7 @@ export function Control() {
               )}
             </div>
           </section>
+          <Skyline className="sky-side" />
           <SimNote />
         </aside>
       </div>

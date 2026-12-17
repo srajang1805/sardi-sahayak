@@ -4,6 +4,7 @@ import { rescueStatus } from '../api/escalation'
 import type { Bilingual, ReportResult, Shelter } from '../api/types'
 import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak } from '../lib/hooks'
 import { useLang } from '../lib/i18n'
+import { Breath, Skyline } from '../components/Winter'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
 type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean }
@@ -99,6 +100,7 @@ export function Reporter() {
             <p className="talk-privacy">{t('privacy')}</p>
           </div>
         )}
+        {turns.length === 0 && !myId && <Skyline className="sky-talk" />}
         {turns.map((turn, i) =>
           turn.who === 'you' ? (
             <div key={i} className="bubble bubble-you">
@@ -178,6 +180,7 @@ export function Reporter() {
             disabled={busy}
             aria-pressed={mic.listening}
           >
+            {mic.listening && <Breath />}
             <span className="holdbtn-lamp" aria-hidden="true">
               <PixelIcon name="mic" size={40} />
             </span>

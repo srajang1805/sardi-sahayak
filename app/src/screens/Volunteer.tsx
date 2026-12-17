@@ -3,6 +3,7 @@ import { api, landmarkById } from '../api'
 import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
+import { Skyline } from '../components/Winter'
 import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
 import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -184,7 +185,10 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
         label={t('openRescues')}
       />
       <main className="vol-main">
-        {focus ? <RescueCard key={focus.r.id} row={focus} me={me} state={state} now={now} /> : <p className="empty-state">{t('allQuiet')}</p>}
+        {focus ? <RescueCard key={focus.r.id} row={focus} me={me} state={state} now={now} /> : <div className="empty-state">
+            <p>{t('allQuiet')}</p>
+            <Skyline className="sky-quiet" />
+          </div>}
         <StockStrip pickup={pickup} flash={flash} />
         {open.filter((x) => x !== focus).length > 0 && (
           <RescueList title={t('openRescues')} rows={open.filter((x) => x !== focus)} me={me} onPick={setSelected} />
