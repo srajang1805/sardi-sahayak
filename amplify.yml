@@ -1,0 +1,30 @@
+version: 1
+applications:
+  - appRoot: app
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            # Vite 8 needs Node 20.19 or newer.
+            - nvm install 22 && nvm use 22
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
+      customHeaders:
+        # Phones should always pick up a new service worker and manifest.
+        - pattern: '/sw.js'
+          headers:
+            - key: Cache-Control
+              value: no-cache
+        - pattern: '/manifest.webmanifest'
+          headers:
+            - key: Cache-Control
+              value: no-cache
