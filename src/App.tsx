@@ -17,11 +17,15 @@ function useRoute() {
   return route
 }
 
+/**
+ * The site opens on the landing page (/, also /about). Its "open the app" button leads to the
+ * report screen (/report): that tap is what lets the browser play Sahayak's spoken greeting.
+ */
 export default function App() {
   const route = useRoute()
   return (
     <LangProvider>
-      {route.startsWith('/about') ? <Razai /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Reporter />}
+      {route.startsWith('/report') ? <Reporter /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Razai />}
     </LangProvider>
   )
 }

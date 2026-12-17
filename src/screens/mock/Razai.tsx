@@ -148,7 +148,7 @@ export function Razai() {
           <span>Sardi Sahayak</span>
         </a>
         <button className="rz-lang" onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}>{pick(C.other)}</button>
-        <a className="rz-cta rz-cta-sm" href="#/">{pick(C.open)}</a>
+        <a className="rz-cta rz-cta-sm" href="#/report">{pick(C.open)}</a>
       </header>
 
       <section className="rz-hero">
@@ -156,7 +156,7 @@ export function Razai() {
           <h1>{lang === 'hi' ? 'हर रात, एक और कंबल।' : 'Every night, one more blanket.'}</h1>
           <p>{pick(C.sub)}</p>
           <div className="rz-actions">
-            <a className="rz-cta" href="#/">{pick(C.open)}</a>
+            <a className="rz-cta" href="#/report">{pick(C.open)}</a>
             <a className="rz-link" href="#/control">{lang === 'hi' ? 'कंट्रोल रूम देखें' : 'See the control room'}</a>
           </div>
         </div>
