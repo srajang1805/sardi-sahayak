@@ -6,6 +6,10 @@ const STRINGS = {
   switchTo: { hi: 'English में देखें', en: 'हिंदी में देखें' },
   tempSource: { hi: 'दिल्ली, अभी', en: 'Delhi, now' },
   coldNight: { hi: 'डेमो ठंडी रात', en: 'Demo cold night' },
+  pinTitle: { hi: 'कंट्रोल रूम का PIN', en: 'Control room PIN' },
+  pinBody: { hi: 'सटीक जगहें सिर्फ़ कोऑर्डिनेटर देख सकते हैं। अपना PIN डालिए।', en: 'Exact locations are for coordinators only. Enter your PIN.' },
+  pinGo: { hi: 'खोलें', en: 'Open' },
+  pinWrong: { hi: 'PIN सही नहीं है।', en: 'That PIN is not right.' },
   kohraNote: {
     hi: 'किनारों पर कोहरा: सबसे ज़रूरी बचाव का समय जितना कम बचा, उतना गहरा। कंबल या बिस्तर पहुँचते ही पिघलता है।',
     en: 'Frost on the edges: the less time the most urgent rescue has left, the deeper it reaches. It melts when a blanket or a bed arrives.',

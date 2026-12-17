@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { api } from '../api'
+import { useState, useSyncExternalStore } from 'react'
+import { api, controlPin } from '../api'
 import { CLAIM_TIMEOUT_STEPS, ineligibleReason, rescueStatus, type Status } from '../api/escalation'
 import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
@@ -44,9 +44,42 @@ function events(r: Rescue, st: Status, state: DemoState, pick: (b: { hi: string;
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
+/** Asked for only when the server has a coordinator PIN set and this device has not given it. */
+function PinGate({ tried }: { tried: boolean }) {
+  const { t } = useLang()
+  const [pin, setPin] = useState('')
+  return (
+    <div className="screen control">
+      <TopBar title={t('controlTitle').toUpperCase()} />
+      <form
+        className="paper pin-gate"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (pin.trim()) controlPin?.set(pin.trim())
+        }}
+      >
+        <div className="paper-body">
+          <h1 className="paper-title">{t('pinTitle')}</h1>
+          <p className="paper-note">{t('pinBody')}</p>
+          {tried && <p className="paper-error" role="alert">{t('pinWrong')}</p>}
+          <input className="pin-input num" type="password" inputMode="numeric" autoComplete="current-password" aria-label={t('pinTitle')} value={pin} onChange={(e) => setPin(e.target.value)} autoFocus />
+          <button className="btn btn-claim" type="submit">{t('pinGo')}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export function Control() {
-  const { lang, t, pick } = useLang()
   const state = useDemo(VIEWER)
+  // Its own subscription: a refused read changes no data, so useDemo would not re-render.
+  const pin = useSyncExternalStore(api.subscribe, () => controlPin?.state() ?? 'ok')
+  if (pin !== 'ok') return <PinGate tried={pin === 'wrong'} />
+  return <ControlRoom state={state} />
+}
+
+function ControlRoom({ state }: { state: DemoState }) {
+  const { lang, t, pick } = useLang()
   const now = useNow()
   const [selected, setSelected] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)

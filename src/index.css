@@ -2655,3 +2655,23 @@ body::after {
 .geo .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) sepia(0.35) hue-rotate(185deg) saturate(0.8) brightness(0.92) contrast(0.95);
 }
+
+/* Control room PIN */
+.pin-gate {
+  max-width: 420px;
+  margin: 48px auto;
+}
+.pin-input {
+  min-height: 52px;
+  padding: 0 14px;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 2px solid var(--ink-2);
+  border-radius: 4px;
+}
+.pin-input:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 2px;
+}

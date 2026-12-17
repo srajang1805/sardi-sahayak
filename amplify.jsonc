@@ -1,0 +1,20 @@
+{
+  "name": "kbx587b2fr",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint dist-server/server.mjs --route /api --static-dir dist",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "kbx587b2fr",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
+  }
+}

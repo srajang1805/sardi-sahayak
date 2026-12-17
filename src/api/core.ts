@@ -1,65 +1,27 @@
 import { describe, extract } from './agent'
 import { riskWindow, urgencyFromWindow } from './risk'
 import { activeClaim, alertOrder, distanceKm, nearestShelter } from './escalation'
-import { LANDMARKS, seedState } from './seed'
+import { LANDMARKS } from './seed'
 import type { DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult, Urgency, Viewer } from './types'
 
 /**
- * In-browser stand-in for API Gateway + Lambda + DynamoDB. State lives in localStorage
- * and every open tab on this device hears changes over a BroadcastChannel, so the demo
- * works across tabs before the AWS backend exists. Phones on different devices need the
- * real backend (set VITE_API_URL).
+ * The rescue rules, shared by the server (/api, on Postgres) and the in-browser mock.
+ * Each op changes the state it is given in place and returns its result; the caller
+ * loads the state first and saves it after, under a lock, so two ops never interleave.
  */
-const KEY = 'sardi-sahayak:state:v5'
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sardi-sahayak') : null
-const listeners = new Set<() => void>()
-
 /** GPS more than this far from the place the reporter named is probably where they are, not where the person is. */
 const GPS_TRUST_KM = 1.5
 /** Reports this close together within the window are the same person. */
 const DUP_GPS_KM = 0.15
 const DUP_WINDOW_MS = 60 * 60_000
 
-function load(): DemoState {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const s = JSON.parse(raw) as DemoState
-      if (s.version === 5) return s
-    }
-  } catch {
-    /* corrupt or unavailable storage: start from the seed */
-  }
-  const s = seedState()
-  localStorage.setItem(KEY, JSON.stringify(s))
-  return s
-}
-
-function save(s: DemoState) {
-  localStorage.setItem(KEY, JSON.stringify(s))
-  channel?.postMessage('changed')
-  listeners.forEach((l) => l())
-}
-
-channel?.addEventListener('message', () => listeners.forEach((l) => l()))
-window.addEventListener('storage', (e) => {
-  if (e.key === KEY) listeners.forEach((l) => l())
-})
-
-/** Serialises writes across tabs, like a DynamoDB conditional write. */
-async function exclusive<T>(fn: () => T): Promise<T> {
-  if (navigator.locks) return navigator.locks.request('sardi-sahayak-write', async () => fn())
-  return fn()
-}
-
 /** What a viewer may see, like the Cedar policy: exact spots only for the claimer and the coordinator. */
-function redact(r: Rescue, viewer: Viewer): Rescue {
+export function redact(r: Rescue, viewer: Viewer): Rescue {
   if (viewer.kind === 'control') return r
   if (viewer.kind === 'volunteer' && r.claimedBy === viewer.id) return r
   return { ...r, exact: null, accuracyM: undefined, transcript: '' }
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const nearestLandmark = (p: LatLng) => [...LANDMARKS].sort((a, b) => distanceKm(a.at, p) - distanceKm(b.at, p))[0]
 
 /** Decide where the person is from the words and the phone's GPS. */
@@ -91,20 +53,9 @@ const returnBlanket = (s: DemoState, volunteerId: string) => {
 
 export type ClaimResult = { ok: true } | { ok: false; by?: string; reason: 'taken' | 'no-stock' | 'gone' | 'busy' }
 
-export const mockApi = {
-  subscribe(fn: () => void) {
-    listeners.add(fn)
-    return () => listeners.delete(fn)
-  },
-
-  snapshot(viewer: Viewer): DemoState {
-    const s = load()
-    return { ...s, rescues: s.rescues.map((r) => redact(r, viewer)) }
-  },
-
-  async report(text: string, weather: { tempC: number; windKmh: number }, mode: 'report' | 'bed', gps?: GpsFix | null): Promise<ReportResult> {
+export const ops = {
+  report(s: DemoState, now: number, text: string, weather: { tempC: number; windKmh: number }, mode: 'report' | 'bed', gps?: GpsFix | null): ReportResult {
     const { tempC, windKmh } = weather
-    await wait(700) // roughly the Transcribe + Bedrock round trip
     const e = extract(text)
     const place = resolvePlace(e.landmark, gps)
     if (!place) {
@@ -121,7 +72,7 @@ export const mockApi = {
 
     if (mode === 'bed') {
       const from = place.exact ?? lm.at
-      const shelter = nearestShelter(from, load())
+      const shelter = nearestShelter(from, s)
       if (!shelter) {
         return { ok: false, reply: { hi: 'अभी पास में कोई खाली बिस्तर नहीं है। कोऑर्डिनेटर को खबर दी गई है।', en: 'No free beds nearby right now. The coordinator has been told.' } }
       }
@@ -136,9 +87,7 @@ export const mockApi = {
       }
     }
 
-    const result = await exclusive(() => {
-      const s = load()
-      const now = Date.now()
+    const result = (() => {
       // Spread landmark-only reports a little so pins don't stack.
       const jitter = () => (Math.random() - 0.5) * 0.004
       const exact = place.exact ? { lat: place.exact.lat, lng: place.exact.lng } : { lat: lm.at.lat + jitter(), lng: lm.at.lng + jitter() }
@@ -165,7 +114,6 @@ export const mockApi = {
         dup.changedAt = now
         if (!dup.claimedBy) dup.seenBy = []
         dup.log.push({ at: now, kind: 'report' })
-        save(s)
         return { rescue: dup, duplicate: true }
       }
 
@@ -199,9 +147,8 @@ export const mockApi = {
       }
       r.plan = alertOrder(r, s).map((v) => v.id)
       s.rescues.unshift(r)
-      save(s)
       return { rescue: r, duplicate: false }
-    })
+    })()
 
     const r = result.rescue
     const where = { hi: place.exact ? 'आपकी GPS जगह पर' : `${lm.name.hi} के पास`, en: place.exact ? 'at your GPS location' : `near ${lm.name.en}` }
@@ -223,134 +170,90 @@ export const mockApi = {
   },
 
   /** Exactly one claim wins; the loser learns who got it. The coordinator can assign on a volunteer's behalf. */
-  async claim(rescueId: string, volunteerId: string, by: 'self' | 'control' = 'self'): Promise<ClaimResult> {
-    await wait(250)
-    return exclusive((): ClaimResult => {
-      const s = load()
-      const r = s.rescues.find((x) => x.id === rescueId)
-      if (!r || r.closedAt) return { ok: false, reason: 'gone' }
-      if (r.claimedBy) return { ok: false, reason: 'taken', by: r.claimedBy }
-      const v = s.volunteers.find((x) => x.id === volunteerId)
-      const p = s.pickups.find((x) => x.id === v?.pickupId)
-      if (!v || !p || p.stock <= 0) return { ok: false, reason: 'no-stock' }
-      if (activeClaim(volunteerId, s)) return { ok: false, reason: 'busy' }
-      const now = Date.now()
-      p.stock -= 1
-      r.claimedBy = volunteerId
-      r.claimedAt = now
-      r.changedAt = now
-      r.seenBy = by === 'self' ? [volunteerId] : []
-      r.shelterId = nearestShelter(r.exact ?? r.area, s)?.id
-      r.log.push({ at: now, kind: by === 'self' ? 'claimed' : 'assigned', by: volunteerId })
-      save(s)
-      return { ok: true }
-    })
+  claim(s: DemoState, now: number, rescueId: string, volunteerId: string, by: 'self' | 'control' = 'self'): ClaimResult {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt) return { ok: false, reason: 'gone' }
+    if (r.claimedBy) return { ok: false, reason: 'taken', by: r.claimedBy }
+    const v = s.volunteers.find((x) => x.id === volunteerId)
+    const p = s.pickups.find((x) => x.id === v?.pickupId)
+    if (!v || !p || p.stock <= 0) return { ok: false, reason: 'no-stock' }
+    if (activeClaim(volunteerId, s)) return { ok: false, reason: 'busy' }
+    p.stock -= 1
+    r.claimedBy = volunteerId
+    r.claimedAt = now
+    r.changedAt = now
+    r.seenBy = by === 'self' ? [volunteerId] : []
+    r.shelterId = nearestShelter(r.exact ?? r.area, s)?.id
+    r.log.push({ at: now, kind: by === 'self' ? 'claimed' : 'assigned', by: volunteerId })
+    return { ok: true }
   },
 
   /** "I can't go": the blanket goes back, escalation restarts without this volunteer. */
-  async release(rescueId: string, actor: string) {
-    await wait(200)
-    return exclusive(() => {
-      const s = load()
-      const r = s.rescues.find((x) => x.id === rescueId)
-      if (!r || r.closedAt || !r.claimedBy) return false
-      if (actor !== 'control' && r.claimedBy !== actor) return false
-      const now = Date.now()
-      const who = r.claimedBy
-      returnBlanket(s, who)
-      r.skipped.push(who)
-      r.log.push({ at: now, kind: 'released', by: actor === 'control' ? 'control' : who })
-      r.claimedBy = undefined
-      r.claimedAt = undefined
-      r.shelterId = undefined
-      r.escalateFrom = now
-      r.plan = alertOrder(r, s).map((v) => v.id)
-      r.changedAt = now
-      r.seenBy = []
-      save(s)
-      return true
-    })
+  release(s: DemoState, now: number, rescueId: string, actor: string) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt || !r.claimedBy) return false
+    if (actor !== 'control' && r.claimedBy !== actor) return false
+    const who = r.claimedBy
+    returnBlanket(s, who)
+    r.skipped.push(who)
+    r.log.push({ at: now, kind: 'released', by: actor === 'control' ? 'control' : who })
+    r.claimedBy = undefined
+    r.claimedAt = undefined
+    r.shelterId = undefined
+    r.escalateFrom = now
+    r.plan = alertOrder(r, s).map((v) => v.id)
+    r.changedAt = now
+    r.seenBy = []
+    return true
   },
 
   /** Every rescue ends with an outcome. The coordinator can close any open rescue. */
-  async close(rescueId: string, actor: string, outcome: Outcome) {
-    await wait(200)
-    return exclusive(() => {
-      const s = load()
-      const r = s.rescues.find((x) => x.id === rescueId)
-      if (!r || r.closedAt) return false
-      if (actor !== 'control' && r.claimedBy !== actor) return false
-      const now = Date.now()
-      // The blanket comes back if it was never handed over.
-      if (r.claimedBy && (outcome === 'not-found' || outcome === 'declined')) returnBlanket(s, r.claimedBy)
-      if (outcome === 'shelter') {
-        const sh = s.shelters.find((x) => x.id === (r.shelterId ?? nearestShelter(r.exact ?? r.area, s)?.id))
-        if (sh && sh.free > 0) sh.free -= 1
-        r.shelterId = sh?.id
-      }
-      r.closedAt = now
-      r.outcome = outcome
-      r.closedBy = actor
-      r.changedAt = now
-      r.log.push({ at: now, kind: 'closed', by: actor, outcome })
-      save(s)
-      return true
-    })
+  close(s: DemoState, now: number, rescueId: string, actor: string, outcome: Outcome) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt) return false
+    if (actor !== 'control' && r.claimedBy !== actor) return false
+    // The blanket comes back if it was never handed over.
+    if (r.claimedBy && (outcome === 'not-found' || outcome === 'declined')) returnBlanket(s, r.claimedBy)
+    if (outcome === 'shelter') {
+      const sh = s.shelters.find((x) => x.id === (r.shelterId ?? nearestShelter(r.exact ?? r.area, s)?.id))
+      if (sh && sh.free > 0) sh.free -= 1
+      r.shelterId = sh?.id
+    }
+    r.closedAt = now
+    r.outcome = outcome
+    r.closedBy = actor
+    r.changedAt = now
+    r.log.push({ at: now, kind: 'closed', by: actor, outcome })
+    return true
   },
 
-  async setDuty(volunteerId: string, onDuty: boolean) {
-    return exclusive(() => {
-      const s = load()
-      const v = s.volunteers.find((x) => x.id === volunteerId)
-      if (!v || v.onDuty === onDuty) return
-      v.onDuty = onDuty
-      save(s)
-    })
+  setDuty(s: DemoState, _now: number, volunteerId: string, onDuty: boolean) {
+    const v = s.volunteers.find((x) => x.id === volunteerId)
+    if (!v || v.onDuty === onDuty) return
+    v.onDuty = onDuty
   },
 
   /** The volunteer's phone GPS replaces the seeded demo position. Small moves are ignored. */
-  async updatePosition(volunteerId: string, fix: GpsFix) {
-    return exclusive(() => {
-      const s = load()
-      const v = s.volunteers.find((x) => x.id === volunteerId)
-      if (!v) return
-      if (v.atSource === 'gps' && distanceKm(v.at, fix) < 0.03 && Math.abs((v.accuracyM ?? 0) - fix.accuracyM) < 20) return
-      v.at = { lat: fix.lat, lng: fix.lng }
-      v.atSource = 'gps'
-      v.accuracyM = Math.round(fix.accuracyM)
-      save(s)
-    })
+  updatePosition(s: DemoState, _now: number, volunteerId: string, fix: GpsFix) {
+    const v = s.volunteers.find((x) => x.id === volunteerId)
+    if (!v) return
+    if (v.atSource === 'gps' && distanceKm(v.at, fix) < 0.03 && Math.abs((v.accuracyM ?? 0) - fix.accuracyM) < 20) return
+    v.at = { lat: fix.lat, lng: fix.lng }
+    v.atSource = 'gps'
+    v.accuracyM = Math.round(fix.accuracyM)
   },
 
-  async markSeen(rescueId: string, volunteerId: string) {
-    return exclusive(() => {
-      const s = load()
-      const r = s.rescues.find((x) => x.id === rescueId)
-      if (!r || r.seenBy.includes(volunteerId)) return
-      r.seenBy.push(volunteerId)
-      save(s)
-    })
+  markSeen(s: DemoState, _now: number, rescueId: string, volunteerId: string) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.seenBy.includes(volunteerId)) return
+    r.seenBy.push(volunteerId)
   },
 
-  async setColdNight(on: boolean) {
-    return exclusive(() => {
-      const s = load()
-      s.coldNight = on
-      save(s)
-    })
+  setColdNight(s: DemoState, _now: number, on: boolean) {
+    s.coldNight = on
   },
 
-  async setStep(ms: number) {
-    return exclusive(() => {
-      const s = load()
-      s.stepMs = ms
-      save(s)
-    })
-  },
-
-  async reset() {
-    return exclusive(() => save(seedState()))
+  setStep(s: DemoState, _now: number, ms: number) {
+    s.stepMs = ms
   },
 }
-
-export const landmarkById = (id: string) => LANDMARKS.find((l) => l.id === id)
