@@ -317,6 +317,16 @@ export function useGeolocation() {
     )
   }, [])
 
+  /** Turns GPS off again and forgets the fix: location is the caller's choice. */
+  const stop = useCallback(() => {
+    if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
+    watchId.current = null
+    latest.current = null
+    setFix(null)
+    setStatus('idle')
+    settle(null)
+  }, [])
+
   useEffect(() => () => {
     if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
   }, [])
@@ -333,7 +343,7 @@ export function useGeolocation() {
     [],
   )
 
-  return { status, fix, start, current }
+  return { status, fix, start, stop, current }
 }
 
 // ---- Alerts: a volunteer must hear a rescue, not just see it ----

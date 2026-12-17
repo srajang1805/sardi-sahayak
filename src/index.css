@@ -825,6 +825,16 @@ p {
 .loc-ok .num {
   color: var(--glow);
 }
+.loc-off {
+  margin-left: auto;
+  padding-left: var(--s3);
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.loc-ok:hover .loc-off {
+  color: var(--flame);
+}
 .loc-denied .loc-dot,
 .loc-unavailable .loc-dot {
   background: var(--ember);

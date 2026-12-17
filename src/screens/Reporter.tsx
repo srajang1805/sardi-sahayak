@@ -58,8 +58,8 @@ export function Reporter() {
     if (!clean) return
     setTurns((x) => [...x, { who: 'you', text: clean }])
     setBusy(true)
-    if (geo.status === 'idle') geo.start()
-    const gps = geo.status === 'denied' || geo.status === 'unavailable' ? null : await geo.current(4000)
+    // GPS only when the caller turned it on; otherwise the place they name is used.
+    const gps = geo.status === 'ok' || geo.status === 'asking' ? await geo.current(4000) : null
     const res: ReportResult = await api.report(clean, { tempC: temp.c, windKmh: temp.windKmh }, mode, gps)
     setBusy(false)
     setTurns((x) => [...x, { who: 'sahayak', text: res.reply, medical: res.medical }])
@@ -75,7 +75,6 @@ export function Reporter() {
   async function begin() {
     if (busy || mic.listening) return
     held.current = true
-    if (geo.status === 'idle') geo.start()
     primeVoice()
     mic.start()
   }
@@ -187,8 +186,9 @@ export function Reporter() {
         <button
           type="button"
           className={`loc loc-${geo.status}`}
-          onClick={geo.start}
-          disabled={geo.status !== 'idle'}
+          onClick={geo.status === 'idle' ? geo.start : geo.stop}
+          disabled={geo.status === 'denied' || geo.status === 'unavailable'}
+          aria-pressed={geo.status === 'ok' || geo.status === 'asking'}
           aria-live="polite"
         >
           <i className="loc-dot" aria-hidden="true" />
@@ -197,6 +197,7 @@ export function Reporter() {
           {geo.status === 'ok' && geo.fix && (
             <>
               {t('locOk')} <span className="num">±{Math.round(geo.fix.accuracyM)} {t('metres')}</span>
+              <span className="loc-off">{t('locTurnOff')}</span>
             </>
           )}
           {geo.status === 'denied' && t('locDenied')}

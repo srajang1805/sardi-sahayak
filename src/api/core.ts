@@ -11,6 +11,8 @@ import type { DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult
  */
 /** GPS more than this far from the place the reporter named is probably where they are, not where the person is. */
 const GPS_TRUST_KM = 1.5
+/** A fix farther than this from every known Delhi place is not in Delhi: it isn't used. */
+const DELHI_KM = 40
 /** Reports this close together within the window are the same person. */
 const DUP_GPS_KM = 0.15
 const DUP_WINDOW_MS = 60 * 60_000
@@ -26,12 +28,16 @@ const nearestLandmark = (p: LatLng) => [...LANDMARKS].sort((a, b) => distanceKm(
 
 /** Decide where the person is from the words and the phone's GPS. */
 function resolvePlace(spoken: Landmark | undefined, gps: GpsFix | null | undefined) {
+  if (gps && distanceKm(gps, nearestLandmark(gps).at) > DELHI_KM) {
+    // The phone is outside Delhi (someone trying the app from elsewhere): use the words only.
+    return spoken ? { lm: spoken, exact: null, gpsIgnored: true, outside: true } : null
+  }
   if (gps && spoken && distanceKm(gps, spoken.at) > GPS_TRUST_KM) {
     // They named a place far from where they stand: they are reporting from elsewhere.
-    return { lm: spoken, exact: null, gpsIgnored: true }
+    return { lm: spoken, exact: null, gpsIgnored: true, outside: false }
   }
-  if (gps) return { lm: spoken ?? nearestLandmark(gps), exact: gps as GpsFix, gpsIgnored: false }
-  if (spoken) return { lm: spoken, exact: null, gpsIgnored: false }
+  if (gps) return { lm: spoken ?? nearestLandmark(gps), exact: gps as GpsFix, gpsIgnored: false, outside: false }
+  if (spoken) return { lm: spoken, exact: null, gpsIgnored: false, outside: false }
   return null
 }
 
@@ -59,13 +65,19 @@ export const ops = {
     const e = extract(text)
     const place = resolvePlace(e.landmark, gps)
     if (!place) {
+      const outside = gps && distanceKm(gps, nearestLandmark(gps).at) > DELHI_KM
+      const why = outside
+        ? { hi: 'आपका GPS दिल्ली से बाहर है। ', en: 'Your GPS is outside Delhi. ' }
+        : { hi: '', en: '' }
       return {
         ok: false,
         needsPlace: true,
         medical: e.medical,
         reply: e.medical
           ? { hi: 'अगर हालत गंभीर है तो अभी 112 पर कॉल करें। साथ ही पास की कोई जगह बताइए, जैसे ITO या कश्मीरी गेट।', en: 'If this is serious, call 112 now. Also name a nearby landmark, like ITO or Kashmere Gate.' }
-          : { hi: 'माफ़ कीजिए, जगह समझ नहीं आई। पास की कोई जगह बताइए, जैसे ITO या कश्मीरी गेट।', en: "Sorry, I couldn't catch the place. Name a nearby landmark, like ITO or Kashmere Gate." },
+          : outside
+            ? { hi: `${why.hi}दिल्ली में वो जगह बताइए जहाँ आपने उन्हें देखा, जैसे ITO या कश्मीरी गेट।`, en: `${why.en}Name the place in Delhi where you saw them, like ITO or Kashmere Gate.` }
+            : { hi: 'माफ़ कीजिए, जगह समझ नहीं आई। पास की कोई जगह बताइए, जैसे ITO या कश्मीरी गेट।', en: "Sorry, I couldn't catch the place. Name a nearby landmark, like ITO or Kashmere Gate." },
       }
     }
     const { lm, gpsIgnored } = place
@@ -155,9 +167,11 @@ export const ops = {
     const where = { hi: place.exact ? 'आपकी GPS जगह पर' : `${lm.name.hi} के पास`, en: place.exact ? 'at your GPS location' : `near ${lm.name.en}` }
     const call112 = { hi: 'हालत गंभीर लगती है: पहले 112 पर कॉल करें। ', en: 'This sounds serious: call 112 first. ' }
     const pre = { hi: e.medical ? call112.hi : '', en: e.medical ? call112.en : '' }
-    const gpsNote = gpsIgnored
-      ? { hi: ` आपका GPS ${lm.name.hi} से दूर है, इसलिए आपकी बताई जगह इस्तेमाल की।`, en: ` Your GPS is far from ${lm.name.en}, so we used the place you named.` }
-      : { hi: '', en: '' }
+    const gpsNote = place.outside
+      ? { hi: ' आपका GPS दिल्ली से बाहर है, इसलिए आपकी बताई जगह इस्तेमाल की।', en: ' Your GPS is outside Delhi, so we used the place you named.' }
+      : gpsIgnored
+        ? { hi: ` आपका GPS ${lm.name.hi} से दूर है, इसलिए आपकी बताई जगह इस्तेमाल की।`, en: ` Your GPS is far from ${lm.name.en}, so we used the place you named.` }
+        : { hi: '', en: '' }
     const reply = result.duplicate
       ? {
           hi: `${pre.hi}धन्यवाद। ${where.hi} यह पहले से रिपोर्ट हो चुका है (${r.id}), मदद का इंतज़ाम हो रहा है।${gpsNote.hi}`,

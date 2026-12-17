@@ -49,6 +49,7 @@ export const STRINGS = {
   yourRescue: { hi: 'आपकी रिपोर्ट', en: 'Your report' },
   newReport: { hi: 'नई रिपोर्ट', en: 'New report' },
   locOff: { hi: 'सही जगह भेजें (GPS)', en: 'Send exact location (GPS)' },
+  locTurnOff: { hi: 'बंद करें', en: 'Turn off' },
   locAsking: { hi: 'GPS ढूँढ रहे हैं…', en: 'Finding GPS…' },
   locOk: { hi: 'GPS चालू', en: 'GPS on' },
   locDenied: { hi: 'GPS की अनुमति नहीं, जगह का नाम बोलें', en: 'GPS not allowed, so say a landmark' },
