@@ -162,6 +162,24 @@ export function useSpeechInput(lang: Lang) {
   return { supported: !!SpeechRecognitionCtor, listening, interim, error, setError, start, stop }
 }
 
+// Whether Sahayak is speaking right now, for the "speaking" mark on the reply.
+let speakingNow = false
+const speakingListeners = new Set<() => void>()
+function setSpeaking(v: boolean) {
+  if (speakingNow === v) return
+  speakingNow = v
+  speakingListeners.forEach((l) => l())
+}
+export function useSpeaking() {
+  return useSyncExternalStore(
+    (l) => {
+      speakingListeners.add(l)
+      return () => speakingListeners.delete(l)
+    },
+    () => speakingNow,
+  )
+}
+
 function speakOnPhone(text: string, lang: Lang) {
   if (!('speechSynthesis' in window)) return
   window.speechSynthesis.cancel()
@@ -170,6 +188,8 @@ function speakOnPhone(text: string, lang: Lang) {
   const voice = window.speechSynthesis.getVoices().find((v) => v.lang === u.lang)
   if (voice) u.voice = voice
   u.rate = 0.95
+  u.onend = u.onerror = () => setSpeaking(false)
+  setSpeaking(true)
   window.speechSynthesis.speak(u)
 }
 
@@ -179,36 +199,75 @@ const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+A
 let player: HTMLAudioElement | null = null
 let playing: string | null = null
 
+function getPlayer() {
+  if (!player) {
+    player = new Audio()
+    player.onended = player.onpause = () => setSpeaking(false)
+    player.onplaying = () => setSpeaking(player?.src !== SILENCE)
+  }
+  return player
+}
+
 export function primeVoice() {
   stopVoice()
   if (useMock) return
-  player ??= new Audio()
-  player.src = SILENCE
-  player.play().catch(() => {})
+  const p = getPlayer()
+  p.src = SILENCE
+  p.play().catch(() => {})
 }
 
 export function stopVoice() {
   window.speechSynthesis?.cancel()
   player?.pause()
-  if (playing) URL.revokeObjectURL(playing)
   playing = null
+  setSpeaking(false)
 }
 
-/** Speaks a reply in Polly's Kajal voice; the phone's own voice if the server can't. */
-export async function speak(text: string, lang: Lang) {
+// Clips fetched ahead (the greeting), so the call starts without a pause.
+const ready = new Map<string, Promise<Blob>>()
+function clip(text: string, lang: Lang, file?: string): Promise<Blob> {
+  const key = `${lang}:${text}`
+  let p = ready.get(key)
+  if (!p) {
+    const req = file
+      ? fetch(file)
+      : fetch('/api/speak', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text, lang }),
+        })
+    p = req.then((res) => {
+      if (!res.ok) throw new Error(`speak ${res.status}`)
+      return res.blob()
+    })
+    p.catch(() => ready.delete(key))
+    if (ready.size > 20) ready.clear()
+    ready.set(key, p)
+  }
+  return p
+}
+
+/** Fetches a line's audio now so it can play at once later. */
+export function preloadSpeech(text: string, lang: Lang, file?: string) {
+  if (!useMock) clip(text, lang, file).catch(() => {})
+}
+
+/**
+ * Speaks a line in Polly's Kajal voice, from a ready recording (`file`) when there is one;
+ * the phone's own voice if neither works.
+ */
+export async function speak(text: string, lang: Lang, file?: string) {
   if (useMock) return speakOnPhone(text, lang)
   try {
-    const res = await fetch('/api/speak', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, lang }),
-    })
-    if (!res.ok) throw new Error(`speak ${res.status}`)
+    const blob = await clip(text, lang, file)
     stopVoice()
-    playing = URL.createObjectURL(await res.blob())
-    player ??= new Audio()
-    player.src = playing
-    await player.play()
+    const url = URL.createObjectURL(blob)
+    const p = getPlayer()
+    const old = playing
+    playing = url
+    p.src = url
+    if (old) URL.revokeObjectURL(old)
+    await p.play()
   } catch {
     speakOnPhone(text, lang)
   }

@@ -1,5 +1,5 @@
 // Network first, cache fallback: the app shell keeps opening on a weak signal.
-const CACHE = 'sardi-sahayak-v1'
+const CACHE = 'sardi-sahayak-v2'
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/favicon.svg'])))
   self.skipWaiting()
@@ -10,7 +10,8 @@ self.addEventListener('activate', (e) => {
 })
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  // Live data (/api) is never cached: an old night must not show as the current one.
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
   e.respondWith(
     fetch(e.request)
       .then((res) => {

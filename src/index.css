@@ -2675,3 +2675,112 @@ body::after {
   outline: 3px solid var(--glow);
   outline-offset: 2px;
 }
+
+/* Reporter: ring the helpline. Sahayak answers and explains before the caller speaks. */
+.call-start {
+  justify-content: flex-start;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 76px;
+  padding: var(--s3) var(--s4);
+  background: var(--glow);
+  color: var(--ink);
+  text-align: left;
+  outline: 2px dashed rgb(42 33 24 / 0.4);
+  outline-offset: -7px;
+}
+.call-start:hover {
+  background: #e3ad47;
+}
+.call-start:focus-visible {
+  outline: 3px solid var(--flame);
+  outline-offset: 3px;
+}
+.call-text {
+  display: grid;
+  gap: 6px;
+  font: 700 21px/1.15 var(--f-ui);
+}
+.call-text .btn-sub {
+  border: 0;
+  padding: 0;
+  font: 500 14px/1.2 var(--f-ui);
+  color: var(--ink-2);
+}
+.call-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--indigo);
+  color: var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .call-ring::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--indigo);
+    animation: call-ring 1.8s var(--ease-out) infinite;
+  }
+}
+@keyframes call-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* "Speaking" mark on Sahayak's reply while the voice plays */
+.voice-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: var(--ember);
+}
+.voice-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.voice-bars i {
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+}
+.voice-bars i:nth-child(2) {
+  transform: scaleY(0.6);
+}
+.voice-bars i:nth-child(3) {
+  transform: scaleY(0.8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-bars i {
+    animation: voice-bar 0.9s ease-in-out infinite alternate;
+  }
+  .voice-bars i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .voice-bars i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+}
+@keyframes voice-bar {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}

@@ -3,8 +3,10 @@ import { api } from '../api'
 import { distanceKm, rescueStatus, walkMinutes } from '../api/escalation'
 import { GeoMap } from '../components/GeoMap'
 import type { Bilingual, DemoState, ReportResult, Rescue, Shelter } from '../api/types'
-import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak, primeVoice } from '../lib/hooks'
-import { useLang } from '../lib/i18n'
+import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak, primeVoice, preloadSpeech, useSpeaking } from '../lib/hooks'
+import { STRINGS, useLang } from '../lib/i18n'
+import { textHash } from '../api/greetings'
+import RECORDED from '../api/greeting-audio.json'
 import { Breath, Skyline } from '../components/Winter'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
@@ -27,6 +29,22 @@ export function Reporter() {
   const [shelter, setShelter] = useState<Shelter | null>(null)
   const listEnd = useRef<HTMLDivElement>(null)
   const held = useRef(false)
+  const speaking = useSpeaking()
+  const greetingText = STRINGS[mode === 'report' ? 'greetReport' : 'greetBed']
+  const greeting = greetingText[lang]
+  // The ready recording, if it was made from this exact text.
+  const recKey = `${mode}-${lang}` as keyof typeof RECORDED
+  const greetingFile = RECORDED[recKey] === textHash(greeting) ? `${import.meta.env.BASE_URL}voice/greet-${recKey}.mp3` : undefined
+
+  // Fetch the greeting's audio ahead, so the call answers the moment it's tapped.
+  useEffect(() => preloadSpeech(greeting, lang, greetingFile), [greeting, lang, greetingFile])
+
+  /** Like ringing a helpline: Sahayak answers and explains how this works. */
+  function startCall() {
+    primeVoice()
+    setTurns([{ who: 'sahayak', text: greetingText }])
+    speak(greeting, lang, greetingFile)
+  }
 
   useEffect(() => {
     listEnd.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -108,6 +126,15 @@ export function Reporter() {
         )}
         {turns.length === 0 && !myId && (
           <div className="talk-empty">
+            <button type="button" className="btn call-start" onClick={startCall}>
+              <span className="call-ring" aria-hidden="true">
+                <PixelIcon name="phone" size={28} />
+              </span>
+              <span className="call-text">
+                {t('callStart')}
+                <span className="btn-sub">{t('callStartSub')}</span>
+              </span>
+            </button>
             <p className="talk-prompt">{t(mode === 'report' ? 'promptReport' : 'promptBed')}</p>
             <p className="talk-example">{t(mode === 'report' ? 'exampleReport' : 'exampleBed')}</p>
             <p className="talk-privacy">{t('privacy')}</p>
@@ -123,7 +150,15 @@ export function Reporter() {
           ) : (
             <div key={i} className="bubble-group">
             <div className="bubble bubble-sahayak">
-              <span className="bubble-who">{t('sahayak')}</span>
+              <span className="bubble-who">
+                {t('sahayak')}
+                {speaking && i === turns.length - 1 && (
+                  <span className="voice-on">
+                    <span className="voice-bars" aria-hidden="true"><i /><i /><i /></span>
+                    {t('speakingNow')}
+                  </span>
+                )}
+              </span>
               <p>{pick(turn.text)}</p>
             </div>
             {turn.medical && (

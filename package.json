@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build && npm run build:server",
     "lint": "oxlint",
     "preview": "vite preview",
-    "build:server": "esbuild server/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs"
+    "build:server": "esbuild server/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs",
+    "voice:greetings": "tsx scripts/voice-greetings.ts"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
@@ -36,6 +37,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
     "oxlint": "^1.97.0",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.3"
   }

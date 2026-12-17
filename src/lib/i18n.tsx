@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { GREETINGS } from '../api/greetings'
 import type { Bilingual, Lang } from '../api/types'
 
-const STRINGS = {
+export const STRINGS = {
   appName: { hi: 'सर्दी सहायक', en: 'Sardi Sahayak' },
   switchTo: { hi: 'English में देखें', en: 'हिंदी में देखें' },
   tempSource: { hi: 'दिल्ली, अभी', en: 'Delhi, now' },
@@ -27,6 +28,11 @@ const STRINGS = {
   promptBed: { hi: 'बताइए आप अभी कहाँ हैं।', en: 'Say where you are right now.' },
   exampleReport: { hi: 'जैसे: "ITO फ्लाईओवर के नीचे एक बुज़ुर्ग सो रहे हैं, कंबल नहीं है"', en: 'For example: "ITO flyover ke neeche ek buzurg so rahe hain, kambal nahi hai"' },
   exampleBed: { hi: 'जैसे: "मैं निज़ामुद्दीन में हूँ, मुझे सोने की जगह चाहिए"', en: 'For example: "Main Nizamuddin mein hoon, mujhe sone ki jagah chahiye"' },
+  callStart: { hi: 'सहायक से बात करें', en: 'Talk to Sahayak' },
+  callStartSub: { hi: 'पहले सुनिए यह कैसे काम करता है', en: 'First hear how it works' },
+  speakingNow: { hi: 'बोल रहे हैं', en: 'speaking' },
+  greetReport: GREETINGS.report,
+  greetBed: GREETINGS.bed,
   typeInstead: { hi: 'बोल नहीं सकते? लिखें', en: "Can't speak? Type instead" },
   typePlaceholder: { hi: 'यहाँ लिखें…', en: 'Type here…' },
   send: { hi: 'भेजें', en: 'Send' },
