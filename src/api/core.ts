@@ -131,6 +131,7 @@ export const ops = {
         nearKm: Math.round(distanceKm(exact, lm.at) * 10) / 10,
         area: { lat: Math.round(exact.lat * 100) / 100, lng: Math.round(exact.lng * 100) / 100 },
         people: e.people,
+        children: e.children || undefined,
         who: e.who,
         noBlanket: e.noBlanket,
         urgency,
@@ -163,7 +164,7 @@ export const ops = {
           en: `${pre.en}Thank you. This was already reported ${where.en} (${r.id}), and help is being arranged.${gpsNote.en}`,
         }
       : {
-          hi: `${pre.hi}धन्यवाद। ${where.hi} ${describe(e, 'hi')} के लिए मदद भेज रहे हैं। पास के स्वयंसेवक को खबर दी गई है।${gpsNote.hi}`,
+          hi: `${pre.hi}धन्यवाद। ${where.hi} ${describe(e, 'hi', true)} के लिए मदद भेज रहे हैं। पास के स्वयंसेवक को खबर दी गई है।${gpsNote.hi}`,
           en: `${pre.en}Thank you. We're sending help for ${describe(e, 'en')} ${where.en}. The nearest volunteer has been alerted.${gpsNote.en}`,
         }
     return { ok: true, rescue: r, reply, medical: e.medical, duplicateOf: result.duplicate ? r.id : undefined, gpsIgnored }

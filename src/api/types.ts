@@ -43,6 +43,8 @@ export interface Rescue {
   /** Rounded to roughly 1 km so unclaimed rescues never reveal where a person sleeps. */
   area: LatLng
   people: number
+  /** How many of them are children, when the caller said so. */
+  children?: number
   who: Who
   noBlanket: boolean
   urgency: Urgency

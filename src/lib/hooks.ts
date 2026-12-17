@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api } from '../api'
+import { api, useMock } from '../api'
 import type { GpsFix, Lang, Viewer } from '../api/types'
 
 /** Live demo state for a viewer, re-read whenever any tab changes it. */
@@ -162,7 +162,7 @@ export function useSpeechInput(lang: Lang) {
   return { supported: !!SpeechRecognitionCtor, listening, interim, error, setError, start, stop }
 }
 
-export function speak(text: string, lang: Lang) {
+function speakOnPhone(text: string, lang: Lang) {
   if (!('speechSynthesis' in window)) return
   window.speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
@@ -171,6 +171,47 @@ export function speak(text: string, lang: Lang) {
   if (voice) u.voice = voice
   u.rate = 0.95
   window.speechSynthesis.speak(u)
+}
+
+// One audio element for every reply. Phones only let a page play sound it started during a
+// tap, so primeVoice() plays a silent clip on the press and the reply reuses the element.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+let player: HTMLAudioElement | null = null
+let playing: string | null = null
+
+export function primeVoice() {
+  stopVoice()
+  if (useMock) return
+  player ??= new Audio()
+  player.src = SILENCE
+  player.play().catch(() => {})
+}
+
+export function stopVoice() {
+  window.speechSynthesis?.cancel()
+  player?.pause()
+  if (playing) URL.revokeObjectURL(playing)
+  playing = null
+}
+
+/** Speaks a reply in Polly's Kajal voice; the phone's own voice if the server can't. */
+export async function speak(text: string, lang: Lang) {
+  if (useMock) return speakOnPhone(text, lang)
+  try {
+    const res = await fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, lang }),
+    })
+    if (!res.ok) throw new Error(`speak ${res.status}`)
+    stopVoice()
+    playing = URL.createObjectURL(await res.blob())
+    player ??= new Audio()
+    player.src = playing
+    await player.play()
+  } catch {
+    speakOnPhone(text, lang)
+  }
 }
 
 // ---- Location: the reporter's phone GPS pins the exact spot ----

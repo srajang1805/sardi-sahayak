@@ -6,7 +6,7 @@ import { remoteApi } from './remote'
  * (Postgres on Amplify), so every device shares one night. VITE_API=mock runs the same rules
  * in this browser alone, with no server.
  */
-const useMock = import.meta.env.VITE_API === 'mock'
+export const useMock = import.meta.env.VITE_API === 'mock'
 export const api: Api = useMock ? mockApi : remoteApi
 
 /** The control room PIN, when the server asks for one. The mock never does. */

@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { ops, redact } from '../src/api/core'
 import type { GpsFix, Outcome, Viewer } from '../src/api/types'
 import { change, read, restart } from './store'
+import { allowed, speech } from './voice'
 
 /**
  * Sardi Sahayak's API, served at /api next to the app. The rules live in src/api/core.ts
@@ -16,8 +17,8 @@ const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'decl
 const MAX_TEXT = 600
 
 class Bad extends Error {
-  readonly status: 400 | 401
-  constructor(message: string, status: 400 | 401 = 400) {
+  readonly status: 400 | 401 | 429
+  constructor(message: string, status: 400 | 401 | 429 = 400) {
     super(message)
     this.status = status
   }
@@ -80,6 +81,17 @@ app.onError((err, c) => {
 })
 
 app.get('/health', (c) => c.json({ ok: true }))
+
+/** Sahayak's reply, spoken by Polly. The phone falls back to its own voice if this fails. */
+app.post('/speak', async (c) => {
+  const b = await body(c)
+  const text = str(b.text, 'text', MAX_TEXT)
+  const lang = b.lang === 'en' ? 'en' : 'hi'
+  const who = c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local'
+  if (!allowed(who)) throw new Bad('too many voice requests, try again in a minute', 429)
+  const audio = await speech(text, lang)
+  return c.body(audio as Uint8Array<ArrayBuffer>, 200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' })
+})
 
 app.get('/state', async (c) => {
   const viewer = viewerOf(c)

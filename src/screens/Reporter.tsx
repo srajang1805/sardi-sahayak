@@ -3,7 +3,7 @@ import { api } from '../api'
 import { distanceKm, rescueStatus, walkMinutes } from '../api/escalation'
 import { GeoMap } from '../components/GeoMap'
 import type { Bilingual, DemoState, ReportResult, Rescue, Shelter } from '../api/types'
-import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak } from '../lib/hooks'
+import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak, primeVoice } from '../lib/hooks'
 import { useLang } from '../lib/i18n'
 import { Breath, Skyline } from '../components/Winter'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
@@ -58,7 +58,7 @@ export function Reporter() {
     if (busy || mic.listening) return
     held.current = true
     if (geo.status === 'idle') geo.start()
-    window.speechSynthesis?.cancel()
+    primeVoice()
     mic.start()
   }
   async function end() {
@@ -69,6 +69,7 @@ export function Reporter() {
   }
   function onSubmit(e: FormEvent) {
     e.preventDefault()
+    primeVoice()
     send(draft)
     setDraft('')
   }
