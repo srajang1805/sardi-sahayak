@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LangProvider } from './lib/i18n'
 import { Control } from './screens/Control'
-import { Landing } from './screens/Landing'
+import { Razai } from './screens/mock/Razai'
 import { Reporter } from './screens/Reporter'
 import { Volunteer } from './screens/Volunteer'
 
@@ -21,7 +21,7 @@ export default function App() {
   const route = useRoute()
   return (
     <LangProvider>
-      {route.startsWith('/about') ? <Landing /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Reporter />}
+      {route.startsWith('/about') ? <Razai /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Reporter />}
     </LangProvider>
   )
 }

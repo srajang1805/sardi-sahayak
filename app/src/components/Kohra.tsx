@@ -10,8 +10,8 @@ import { minutesLeft } from '../api/risk'
  * it stays in the margins and never covers the text people act on.
  */
 
-const CELL = 4 // screen pixels per frost pixel
-const GROW = 24 // cells per second the frost can creep in or back
+const CELL = 2 // screen pixels per frost pixel: fine, like real frost on a window
+const GROW = 48 // cells per second the frost can creep in or back
 const MELT_MS = 1100
 const HAZE = [0x9f, 0xc3, 0xd6] // --cold, a shade lighter
 const FERN = [0xe8, 0xf4, 0xfb]

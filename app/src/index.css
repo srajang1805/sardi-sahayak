@@ -2523,3 +2523,135 @@ body::after {
     display: none;
   }
 }
+
+
+/* =====================================================================
+   Razai theme: indigo quilt at night, cotton cards, madder and turmeric.
+   One layer over the base styles; the pixel-game look is on the
+   theme-pixel-game branch.
+   ===================================================================== */
+:root {
+  --night: #141b38;
+  --night-2: #1a2347;
+  --ash: #2b3768;
+  --ash-2: #42528f;
+  --roast: #8a2a1f;
+  --shell: #e2b45a;
+  --glow: #d9a23a; /* turmeric */
+  --flame: #f3e9d6; /* cotton, text on indigo */
+  --ember: #b13a2b; /* madder */
+  --ember-ink: #fff7ea;
+  --paper: #f6eedd;
+  --paper-2: #eadcc2;
+  --ink: #2a2118;
+  --ink-2: #5e5142;
+  --soft: #cdc4b3;
+  --cold: #9cc0ea;
+  --indigo: #1f2d5c;
+  --f-pixel: 'Hind', system-ui, sans-serif;
+  --buti-strip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Crect width='28' height='28' fill='%23eadcc2'/%3E%3Cg transform='translate%2814.0 14.0%29'%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%280%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%2860%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%28120%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%28180%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%28240%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23b13a2b' transform='rotate%28300%29'/%3E%3Ccircle r='2.4' fill='%231f2d5c'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23b13a2b'/%3E%3Ccircle cx='0' cy='28' r='1.4' fill='%23b13a2b'/%3E%3Ccircle cx='28' cy='0' r='1.4' fill='%23b13a2b'/%3E%3Ccircle cx='28' cy='28' r='1.4' fill='%23b13a2b'/%3E%3C/svg%3E");
+  --stitch: 2px dashed rgb(255 247 234 / 0.45);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* The quilt: a diamond grid of running stitches over indigo. */
+html {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 23px, rgb(243 233 214 / 0.045) 23px 24px),
+    repeating-linear-gradient(-45deg, transparent 0 23px, rgb(243 233 214 / 0.045) 23px 24px),
+    var(--night);
+  background-attachment: fixed;
+}
+body::before,
+body::after {
+  display: none; /* the pixel fog belongs to the old theme */
+}
+.num {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Top bar with a hand-block border under it */
+.topbar {
+  border-bottom: 0;
+}
+.topbar {
+  padding-bottom: calc(var(--s2) + 14px);
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: var(--buti-strip) 0 50% / 14px 14px repeat-x;
+  border-bottom: 2px solid var(--indigo);
+}
+.brand-hi {
+  font: 400 24px/1.05 var(--f-paper);
+}
+.brand-en {
+  font: 600 11px/1 var(--f-ui);
+  letter-spacing: 0.14em;
+}
+
+/* Cotton cards with a stitched edge */
+.paper {
+  border-radius: 4px;
+  overflow: hidden;
+  outline: 1.5px dashed rgb(42 33 24 / 0.22);
+  outline-offset: -6px;
+}
+.paper::before {
+  display: none;
+}
+.paper-title {
+  color: var(--indigo);
+}
+.band-closed {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.stamp {
+  border-style: double;
+  border-width: 4px;
+}
+
+/* Buttons: pressable, with a stitched inner edge on the main ones */
+.btn {
+  border-radius: 4px;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn-claim {
+  background: var(--indigo);
+  color: var(--flame);
+  box-shadow: none;
+  outline: var(--stitch);
+  outline-offset: -7px;
+}
+.btn-claim:hover:not(:disabled) {
+  background: #2a3b76;
+}
+.btn-lamp,
+.btn-done {
+  outline: 2px dashed rgb(42 33 24 / 0.4);
+  outline-offset: -6px;
+}
+
+/* The block-print strip that replaces the pixel skyline */
+.buti-strip {
+  display: block;
+  height: 28px;
+  margin: var(--s4) 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg transform='translate%2814.0 14.0%29'%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%280%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%2860%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%28120%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%28180%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%28240%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23d9a23a' transform='rotate%28300%29'/%3E%3Ccircle r='2.4' fill='%23b13a2b'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23d9a23a'/%3E%3Ccircle cx='0' cy='28' r='1.4' fill='%23d9a23a'/%3E%3Ccircle cx='28' cy='0' r='1.4' fill='%23d9a23a'/%3E%3Ccircle cx='28' cy='28' r='1.4' fill='%23d9a23a'/%3E%3C/svg%3E") 0 0 / 28px 28px repeat-x;
+  opacity: 0.75;
+}
+
+/* Map tiles: pull the night map toward indigo instead of warm brown. */
+.geo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) sepia(0.35) hue-rotate(185deg) saturate(0.8) brightness(0.92) contrast(0.95);
+}
