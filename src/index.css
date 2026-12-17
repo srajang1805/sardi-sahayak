@@ -2686,67 +2686,31 @@ body::after {
   outline-offset: 2px;
 }
 
-/* Reporter: ring the helpline. Sahayak answers and explains before the caller speaks. */
-.call-start {
-  justify-content: flex-start;
-  gap: var(--s3);
-  width: 100%;
-  min-height: 76px;
-  padding: var(--s3) var(--s4);
-  background: var(--glow);
-  color: var(--ink);
-  text-align: left;
-  outline: 2px dashed rgb(42 33 24 / 0.4);
-  outline-offset: -7px;
-}
-.call-start:hover {
-  background: #e3ad47;
-}
-.call-start:focus-visible {
-  outline: 3px solid var(--flame);
-  outline-offset: 3px;
-}
-.call-text {
-  display: grid;
-  gap: 6px;
-  font: 700 21px/1.15 var(--f-ui);
-}
-.call-text .btn-sub {
+/* Greeting refused by the browser: a touch anywhere plays it; this says so. */
+.greet-play {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin-top: var(--s2);
+  padding: 8px 12px;
+  min-height: 44px;
   border: 0;
-  padding: 0;
-  font: 500 14px/1.2 var(--f-ui);
-  color: var(--ink-2);
-}
-.call-ring {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  border-radius: 4px;
   background: var(--indigo);
-  color: var(--glow);
+  color: var(--flame);
+  font: 700 16px/1.2 var(--f-ui);
+  cursor: pointer;
+  text-align: left;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .call-ring::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 2px solid var(--indigo);
-    animation: call-ring 1.8s var(--ease-out) infinite;
-  }
+.greet-play span {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--soft);
 }
-@keyframes call-ring {
-  from {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  to {
-    transform: scale(1.5);
-    opacity: 0;
-  }
+.greet-play:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 2px;
 }
 
 /* "Speaking" mark on Sahayak's reply while the voice plays */

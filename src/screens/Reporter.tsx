@@ -10,7 +10,8 @@ import RECORDED from '../api/greeting-audio.json'
 import { Breath, Skyline } from '../components/Winter'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
-type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean }
+type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean; greeting?: boolean }
+type Mode = 'report' | 'bed'
 const MY_KEY = 'sardi-sahayak:my-report'
 const VIEWER = { kind: 'reporter' } as const
 const NO_RESCUES: never[] = []
@@ -20,7 +21,7 @@ export function Reporter() {
   const temp = useWeather()
   const mic = useSpeechInput(lang)
   const geo = useGeolocation()
-  const [mode, setMode] = useState<'report' | 'bed'>('report')
+  const [mode, setMode] = useState<Mode>('report')
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
   const [typingChoice, setTyping] = useState(false)
@@ -30,32 +31,58 @@ export function Reporter() {
   const listEnd = useRef<HTMLDivElement>(null)
   const held = useRef(false)
   const speaking = useSpeaking()
-  const greetingText = STRINGS[mode === 'report' ? 'greetReport' : 'greetBed']
-  const greeting = greetingText[lang]
-  // The ready recording, if it was made from this exact text.
-  const recKey = `${mode}-${lang}` as keyof typeof RECORDED
-  const greetingFile = RECORDED[recKey] === textHash(greeting) ? `${import.meta.env.BASE_URL}voice/greet-${recKey}.mp3` : undefined
+  // Sahayak's greeting for each kind of call, and its ready recording if it matches the text.
+  const greetingFor = (m: Mode) => {
+    const text = STRINGS[m === 'report' ? 'greetReport' : 'greetBed']
+    const key = `${m}-${lang}` as keyof typeof RECORDED
+    const file = RECORDED[key] === textHash(text[lang]) ? `${import.meta.env.BASE_URL}voice/greet-${key}.mp3` : undefined
+    return { text, file }
+  }
+  // Browsers won't play sound before the person has touched the page. When the greeting is
+  // refused, it waits for the first touch anywhere.
+  const [greetWaiting, setGreetWaiting] = useState(false)
 
-  // Fetch the greeting's audio ahead, so the call answers the moment it's tapped.
-  useEffect(() => preloadSpeech(greeting, lang, greetingFile), [greeting, lang, greetingFile])
-
-  // Sahayak answers as the screen opens, like a helpline picking up. Browsers allow that once
-  // the person has tapped something on the site (the landing page's button, say); if not,
-  // the call button below starts it.
-  const autoGreeted = useRef(false)
+  // Fetch the greeting's audio ahead, so it plays the moment it's allowed.
   useEffect(() => {
-    if (autoGreeted.current || turns.length > 0 || myId) return
-    autoGreeted.current = true
-    speak(greeting, lang, greetingFile, true).then((r) => {
-      if (r === 'played') setTurns((x) => (x.length ? x : [{ who: 'sahayak', text: greetingText }]))
-    })
+    const g = greetingFor(mode)
+    preloadSpeech(g.text[lang], lang, g.file)
+  }, [mode, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Sahayak picks up: the greeting shows and plays. `auto`: nobody tapped for it. */
+  function greet(m: Mode, auto = false) {
+    const g = greetingFor(m)
+    setTurns([{ who: 'sahayak', text: g.text, greeting: true }])
+    if (!auto) primeVoice()
+    speak(g.text[lang], lang, g.file, auto).then((r) => setGreetWaiting(r === 'blocked'))
+  }
+
+  // Like ringing a helpline: Sahayak answers as soon as the screen opens.
+  const greeted = useRef(false)
+  useEffect(() => {
+    if (greeted.current || myId) return
+    greeted.current = true
+    greet(mode, true)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Like ringing a helpline: Sahayak answers and explains how this works. */
-  function startCall() {
-    primeVoice()
-    setTurns([{ who: 'sahayak', text: greetingText }])
-    speak(greeting, lang, greetingFile)
+  // Refused: the first touch anywhere plays it, unless that touch starts the caller talking.
+  useEffect(() => {
+    if (!greetWaiting) return
+    const onTouch = (e: Event) => {
+      setGreetWaiting(false)
+      if ((e.target as Element).closest?.('.holdbtn, .typebox, .greet-play')) return
+      const g = greetingFor(mode)
+      primeVoice()
+      speak(g.text[lang], lang, g.file)
+    }
+    const kinds = ['click', 'touchend', 'keydown'] as const
+    kinds.forEach((k) => document.addEventListener(k, onTouch, { capture: true, once: true }))
+    return () => kinds.forEach((k) => document.removeEventListener(k, onTouch, { capture: true }))
+  }, [greetWaiting, mode, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function chooseMode(m: Mode) {
+    setMode(m)
+    // Still on the greeting: switch to the other kind of call's greeting and play it.
+    if (turns.length <= 1 && !myId && (turns.length === 0 || (turns[0].who === 'sahayak' && turns[0].greeting))) greet(m)
   }
 
   useEffect(() => {
@@ -106,7 +133,7 @@ export function Reporter() {
     sessionStorage.removeItem(MY_KEY)
     setMyId(null)
     setShelter(null)
-    setTurns([])
+    greet(mode)
   }
 
   // Stable objects, so the map keeps its marker (and the pulse keeps going) between renders.
@@ -121,7 +148,7 @@ export function Reporter() {
       <TopBar />
       <div className="seg" role="tablist" aria-label={t('appName')}>
         {(['report', 'bed'] as const).map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+          <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => chooseMode(m)}>
             <PixelIcon name={m === 'report' ? 'lamp' : 'house'} size={14} />
             {t(m === 'report' ? 'modeReport' : 'modeBed')}
           </button>
@@ -133,22 +160,6 @@ export function Reporter() {
         {!myId && hereBeacon && (
           <div className="rep-map">
             <GeoMap compact rescues={NO_RESCUES} label={t('youAreHere')} beacon={hereBeacon} />
-          </div>
-        )}
-        {turns.length === 0 && !myId && (
-          <div className="talk-empty">
-            <button type="button" className="btn call-start" onClick={startCall}>
-              <span className="call-ring" aria-hidden="true">
-                <PixelIcon name="phone" size={28} />
-              </span>
-              <span className="call-text">
-                {t('callStart')}
-                <span className="btn-sub">{t('callStartSub')}</span>
-              </span>
-            </button>
-            <p className="talk-prompt">{t(mode === 'report' ? 'promptReport' : 'promptBed')}</p>
-            <p className="talk-example">{t(mode === 'report' ? 'exampleReport' : 'exampleBed')}</p>
-            <p className="talk-privacy">{t('privacy')}</p>
           </div>
         )}
         {turns.length === 0 && !myId && !geo.fix && <Skyline className="sky-talk" />}
@@ -171,6 +182,19 @@ export function Reporter() {
                 )}
               </span>
               <p>{pick(turn.text)}</p>
+              {turn.greeting && greetWaiting && (
+                <button
+                  type="button"
+                  className="greet-play"
+                  onClick={() => {
+                    setGreetWaiting(false)
+                    greet(mode)
+                  }}
+                >
+                  {t('greetListen')}
+                  <span>{t('greetTapHint')}</span>
+                </button>
+              )}
             </div>
             {turn.medical && (
               <a className="btn btn-112 call-112" href="tel:112">

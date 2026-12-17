@@ -260,7 +260,6 @@ export function preloadSpeech(text: string, lang: Lang, file?: string) {
  * sound then; the result is 'blocked' and nothing is spoken, so the screen can offer a button.
  */
 export async function speak(text: string, lang: Lang, file?: string, auto = false): Promise<'played' | 'blocked'> {
-  if (auto && navigator.userActivation && !navigator.userActivation.hasBeenActive) return 'blocked'
   if (useMock) {
     speakOnPhone(text, lang)
     return 'played'
