@@ -1,0 +1,169 @@
+import { useEffect, useRef } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import type { LatLng, Pickup, Rescue, RescueState, Shelter } from '../api/types'
+import { useLang } from '../lib/i18n'
+
+/**
+ * Real map: OpenStreetMap tiles, tinted to the night palette in CSS, with the same
+ * pixel lamps as markers. Before a claim a volunteer sees only a dashed ~800 m circle
+ * around the rounded area; the exact geotag appears for the claimer and the coordinator.
+ *
+ * Tiles come from tile.openstreetmap.org, which is fine for a demo under the OSMF tile
+ * policy (attribution kept, light use). For production, switch TILE_URL to an Amazon
+ * Location Service map style.
+ */
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const DELHI: L.LatLngTuple = [28.62, 77.23]
+/** The NCT of Delhi with a little margin. The map can't be dragged or zoomed out past it. */
+const DELHI_BOUNDS = L.latLngBounds([28.40, 76.83], [28.89, 77.35])
+const AREA_RADIUS_M = 800
+
+export type MapRescue = Pick<Rescue, 'id' | 'urgency' | 'area' | 'exact' | 'accuracyM'> & {
+  state: RescueState
+  unseen: boolean
+  mine: boolean
+}
+
+interface Props {
+  rescues: MapRescue[]
+  shelters?: Shelter[]
+  pickups?: Pickup[]
+  me?: LatLng
+  route?: LatLng[]
+  selectedId?: string
+  onSelect?: (id: string) => void
+  label: string
+  tall?: boolean
+}
+
+const ll = (p: LatLng): L.LatLngTuple => [p.lat, p.lng]
+const LAMP_SIZE = { 1: 28, 2: 36, 3: 46 } as const
+
+function lampIcon(r: MapRescue, selected: boolean) {
+  const size = r.state === 'reached' ? 24 : LAMP_SIZE[r.urgency]
+  const cls = ['geo-lamp', `lamp-${r.state}`, r.unseen ? 'lamp-unseen' : '', selected ? 'lamp-selected' : '', `u${r.urgency}`].join(' ')
+  return L.divIcon({
+    className: '',
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    html: `<div class="${cls}" style="--s:${size}px"><i class="glow"></i><i class="ring"></i><i class="frame"><i class="flame"></i></i></div>`,
+  })
+}
+
+const pixelIcon = (cls: string, title: string) =>
+  L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="${cls}" title="${title.replace(/"/g, '&quot;')}"></div>` })
+
+export function GeoMap({ rescues, shelters = [], pickups = [], me, route, selectedId, onSelect, label, tall }: Props) {
+  const { lang, t } = useLang()
+  const el = useRef<HTMLDivElement>(null)
+  const map = useRef<L.Map | null>(null)
+  const layer = useRef<L.LayerGroup | null>(null)
+  const fitted = useRef(false)
+  const onSelectRef = useRef(onSelect)
+  useEffect(() => {
+    onSelectRef.current = onSelect
+  }, [onSelect])
+
+  // Create the map once.
+  useEffect(() => {
+    if (!el.current) return
+    const m = L.map(el.current, {
+      center: DELHI,
+      zoom: 13,
+      maxZoom: 18,
+      maxBounds: DELHI_BOUNDS,
+      maxBoundsViscosity: 1, // hard edge: no rubber-banding outside Delhi
+      zoomControl: true,
+      attributionControl: true,
+    })
+    // The furthest you can zoom out is "all of Delhi fills the map", whatever the screen size.
+    const lockZoom = () => m.setMinZoom(m.getBoundsZoom(DELHI_BOUNDS, true))
+    lockZoom()
+    L.tileLayer(TILE_URL, {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+    }).addTo(m)
+    m.attributionControl.setPrefix(false)
+    layer.current = L.layerGroup().addTo(m)
+    map.current = m
+    const ro = new ResizeObserver(() => {
+      m.invalidateSize()
+      lockZoom()
+    })
+    ro.observe(el.current)
+    return () => {
+      ro.disconnect()
+      m.remove()
+      map.current = null
+      fitted.current = false
+    }
+  }, [])
+
+  // Redraw markers whenever the data changes.
+  useEffect(() => {
+    const m = map.current
+    const g = layer.current
+    if (!m || !g) return
+    g.clearLayers()
+    const pts: L.LatLngTuple[] = []
+
+    shelters.forEach((s) => {
+      L.marker(ll(s.at), { icon: pixelIcon('geo-shelter', s.name[lang]), keyboard: false, title: s.name[lang] }).addTo(g)
+    })
+    pickups.forEach((p) => {
+      L.marker(ll(p.at), { icon: pixelIcon('geo-pickup', p.name[lang]), keyboard: false, title: p.name[lang] }).addTo(g)
+    })
+    if (me) {
+      L.marker(ll(me), { icon: pixelIcon('geo-me', t('you')), keyboard: false, title: t('you'), zIndexOffset: 500 }).addTo(g)
+      pts.push(ll(me))
+    }
+    if (route && route.length > 1) {
+      L.polyline(route.map(ll), { className: 'geo-route', weight: 4, dashArray: '8 6', interactive: false }).addTo(g)
+    }
+
+    rescues.forEach((r) => {
+      const selected = r.id === selectedId
+      const exact = r.exact
+      const at = exact ?? r.area
+      if (!exact && r.state !== 'reached') {
+        // Unclaimed for this viewer: show only the rough area.
+        L.circle(ll(r.area), { radius: AREA_RADIUS_M, className: `geo-area area-${r.state}`, interactive: false }).addTo(g)
+      } else if (exact && r.accuracyM && r.state !== 'reached') {
+        L.circle(ll(exact), { radius: r.accuracyM, className: 'geo-accuracy', interactive: false }).addTo(g)
+      }
+      const mk = L.marker(ll(at), {
+        icon: lampIcon(r, selected),
+        title: `${r.id}, ${t(`st_${r.state}`)}`,
+        alt: `${r.id}, ${t(`st_${r.state}`)}`,
+        keyboard: !!onSelectRef.current,
+        zIndexOffset: selected ? 1000 : r.state === 'reached' ? -100 : 0,
+      }).addTo(g)
+      mk.on('click', () => onSelectRef.current?.(r.id))
+      if (r.state !== 'reached') pts.push(ll(at))
+    })
+
+    if (!fitted.current && pts.length) {
+      fitted.current = true
+      if (pts.length === 1) m.setView(pts[0], 15)
+      else m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 })
+    }
+  }, [rescues, shelters, pickups, me, route, selectedId, lang, t])
+
+  // Bring the selected rescue (and the route, once claimed) into view.
+  const sel = rescues.find((r) => r.id === selectedId)
+  const selKey = sel ? `${sel.id}:${sel.exact ? 'x' : 'a'}` : ''
+  useEffect(() => {
+    const m = map.current
+    if (!m || !sel) return
+    if (route && route.length > 1) m.flyToBounds(L.latLngBounds(route.map(ll)), { padding: [40, 40], maxZoom: 17, duration: 0.6 })
+    else m.panTo(ll(sel.exact ?? sel.area), { animate: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey])
+
+  return (
+    <div className={`map geo${tall ? ' geo-tall' : ''}`}>
+      <div ref={el} className="geo-canvas" role="region" aria-label={label} />
+    </div>
+  )
+}
