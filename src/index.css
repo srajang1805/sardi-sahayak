@@ -2758,3 +2758,45 @@ body::after {
     transform: scaleY(1);
   }
 }
+
+/* Report screen: shown until Sahayak's greeting has loaded, so voice and text start together. */
+.connecting {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--s3);
+  min-height: 60vh;
+  padding: var(--s4);
+  text-align: center;
+}
+.connecting-lamp {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--glow);
+  color: var(--ink);
+  box-shadow: 0 0 0 10px rgb(217 162 58 / 0.15);
+}
+.connecting-title {
+  font: 400 26px/1.3 var(--f-paper);
+  color: var(--flame);
+}
+.connecting-sub {
+  font-size: 15px;
+  color: var(--soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connecting-lamp {
+    animation: connecting-glow 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes connecting-glow {
+  from {
+    box-shadow: 0 0 0 6px rgb(217 162 58 / 0.12);
+  }
+  to {
+    box-shadow: 0 0 0 22px rgb(217 162 58 / 0.04);
+  }
+}

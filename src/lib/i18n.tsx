@@ -28,6 +28,8 @@ export const STRINGS = {
   promptBed: { hi: 'बताइए आप अभी कहाँ हैं।', en: 'Say where you are right now.' },
   exampleReport: { hi: 'जैसे: "ITO फ्लाईओवर के नीचे एक बुज़ुर्ग सो रहे हैं, कंबल नहीं है"', en: 'For example: "ITO flyover ke neeche ek buzurg so rahe hain, kambal nahi hai"' },
   exampleBed: { hi: 'जैसे: "मैं निज़ामुद्दीन में हूँ, मुझे सोने की जगह चाहिए"', en: 'For example: "Main Nizamuddin mein hoon, mujhe sone ki jagah chahiye"' },
+  connecting: { hi: 'सहायक से जोड़ रहे हैं…', en: 'Connecting you to Sahayak…' },
+  connectingSub: { hi: 'आवाज़ तैयार हो रही है', en: 'Getting the voice ready' },
   greetListen: { hi: 'सुनें', en: 'Listen' },
   greetTapHint: { hi: 'आवाज़ के लिए स्क्रीन पर कहीं भी छुएँ', en: 'Touch anywhere on the screen to hear this' },
   speakingNow: { hi: 'बोल रहे हैं', en: 'speaking' },

@@ -15,6 +15,7 @@ type Mode = 'report' | 'bed'
 const MY_KEY = 'sardi-sahayak:my-report'
 const VIEWER = { kind: 'reporter' } as const
 const NO_RESCUES: never[] = []
+const CONNECT_MAX_MS = 6000
 
 export function Reporter() {
   const { lang, t, pick } = useLang()
@@ -57,11 +58,18 @@ export function Reporter() {
   }
 
   // Like ringing a helpline: Sahayak answers as soon as the screen opens.
+  // Until its audio has loaded, a "connecting" screen shows, so text and voice start together.
+  // A slow network gets CONNECT_MAX_MS, then the screen opens and the voice follows when it can.
   const greeted = useRef(false)
+  const [connecting, setConnecting] = useState(() => !myId)
   useEffect(() => {
     if (greeted.current || myId) return
     greeted.current = true
-    greet(mode, true)
+    const g = greetingFor(mode)
+    Promise.race([preloadSpeech(g.text[lang], lang, g.file), new Promise((r) => setTimeout(r, CONNECT_MAX_MS))]).then(() => {
+      setConnecting(false)
+      greet(mode, true)
+    })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Refused: the first touch anywhere plays it, unless that touch starts the caller talking.
@@ -139,6 +147,21 @@ export function Reporter() {
   // Stable objects, so the map keeps its marker (and the pulse keeps going) between renders.
   const fix = geo.status === 'ok' ? geo.fix : null
   const hereBeacon = useMemo(() => (fix ? { at: { lat: fix.lat, lng: fix.lng }, label: t('youAreHere'), accuracyM: fix.accuracyM } : undefined), [fix?.lat, fix?.lng, fix?.accuracyM, t]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (connecting) {
+    return (
+      <div className="screen reporter">
+        <TopBar />
+        <div className="connecting" role="status" aria-live="polite">
+          <span className="connecting-lamp" aria-hidden="true">
+            <PixelIcon name="lamp" size={40} />
+          </span>
+          <p className="connecting-title">{t('connecting')}</p>
+          <p className="connecting-sub">{t('connectingSub')}</p>
+        </div>
+      </div>
+    )
+  }
 
   const micLabel = busy ? t('thinking') : mic.listening ? t('listening') : t('holdToSpeak')
   const errorText = mic.error === 'unsupported' ? t('noMic') : mic.error === 'denied' ? t('micDenied') : mic.error === 'nothing' ? t('heardNothing') : null

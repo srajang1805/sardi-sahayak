@@ -247,9 +247,13 @@ function clip(text: string, lang: Lang, file?: string): Promise<Blob> {
   return p
 }
 
-/** Fetches a line's audio now so it can play at once later. */
-export function preloadSpeech(text: string, lang: Lang, file?: string) {
-  if (!useMock) clip(text, lang, file).catch(() => {})
+/** Fetches a line's audio now so it can play at once later. Settles when it's ready (or failed). */
+export function preloadSpeech(text: string, lang: Lang, file?: string): Promise<void> {
+  if (useMock) return Promise.resolve()
+  return clip(text, lang, file).then(
+    () => {},
+    () => {},
+  )
 }
 
 /**
