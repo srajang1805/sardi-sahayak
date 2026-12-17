@@ -11,32 +11,44 @@ export interface Extracted {
   people: number
   who: Who
   noBlanket: boolean
-  needsBed: boolean
+  /** Words that point to a medical emergency rather than just cold. */
+  medical: boolean
 }
 
 const has = (t: string, words: string[]) => words.some((w) => t.includes(w))
 
-const NUMBER_WORDS: [string[], number][] = [
-  [['ek ', 'एक', 'one '], 1],
-  [['do ', 'दो', 'two '], 2],
-  [['teen', 'तीन', 'three'], 3],
-  [['char ', 'चार', 'four'], 4],
-  [['paanch', 'पांच', 'पाँच', 'five'], 5],
+const NUMBERS: Record<string, number> = {
+  ek: 1, एक: 1, one: 1, a: 1,
+  do: 2, दो: 2, two: 2,
+  teen: 3, तीन: 3, three: 3,
+  char: 4, chaar: 4, चार: 4, four: 4,
+  paanch: 5, panch: 5, पांच: 5, पाँच: 5, five: 5,
+}
+// A number only counts people when a person word follows it, so "madad kar do" stays 1.
+const PERSON_WORDS = [
+  'log', 'aadmi', 'admi', 'aurat', 'mahila', 'bachch', 'bacch', 'buzurg', 'bujurg', 'budh', 'ladk', 'insaan', 'vyakti', 'parivar',
+  'लोग', 'आदमी', 'औरत', 'महिला', 'बच्च', 'बुज़ुर्ग', 'बुजुर्ग', 'बूढ़', 'लड़क', 'इंसान', 'व्यक्ति', 'परिवार',
+  'people', 'person', 'men', 'man', 'women', 'woman', 'kid', 'child', 'elder', 'old', 'famil',
+]
+const EMERGENCY = [
+  'behosh', 'बेहोश', 'unconscious', 'not moving', 'hil nahi', 'hil nahin', 'हिल नहीं', 'saans nahi', 'saans nahin', 'सांस नहीं', 'साँस नहीं',
+  'not breathing', 'khoon', 'खून', 'bleeding', 'ambulance', 'एम्बुलेंस', 'एंबुलेंस', 'haalat kharab', 'halat kharab', 'हालत खराब', 'हालत ख़राब',
+  'mar gaya', 'मर गया', 'dead', 'seizure', 'daura', 'दौरा', 'जवाब नहीं दे', 'jawab nahi de',
 ]
 
 export function extract(raw: string): Extracted {
   const t = ` ${raw.toLowerCase().replace(/[।,.!?]/g, ' ')} `
   const landmark = LANDMARKS.find((l) => l.aliases.some((a) => t.includes(a.toLowerCase())))
 
+  const tokens = t.split(/\s+/).filter(Boolean)
   let people = 1
-  const digit = t.match(/\b([1-9])\b/)
-  if (digit) people = Number(digit[1])
-  else {
-    for (const [words, n] of NUMBER_WORDS) {
-      if (has(t, words)) {
-        people = n
-        break
-      }
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const n = /^[1-9]$/.test(tokens[i]) ? Number(tokens[i]) : NUMBERS[tokens[i]]
+    // Allow one word in between: "do chhote bachche", "teen bujurg log".
+    const next = tokens.slice(i + 1, i + 3)
+    if (n && next.some((w) => PERSON_WORDS.some((p) => w.startsWith(p)))) {
+      people = Math.max(people, n)
+      break
     }
   }
 
@@ -47,12 +59,13 @@ export function extract(raw: string): Extracted {
   if (who === 'family' && people < 2) people = 2
 
   const noBlanket = has(t, ['kambal nahi', 'kambal nahin', 'कंबल नहीं', 'कम्बल नहीं', 'bina kambal', 'बिना कंबल', 'no blanket', 'without blanket'])
-  const needsBed = has(t, ['mujhe', 'मुझे', 'rehne', 'रहने', 'sone ki jagah', 'सोने की जगह', 'रैन बसेरा', 'rain basera', 'i need', 'bed'])
+  const medical = has(t, EMERGENCY)
 
-  return { landmark, people, who, noBlanket, needsBed }
+  return { landmark, people, who, noBlanket, medical }
 }
 
 export function urgencyOf(e: Extracted, tempC: number): Urgency {
+  if (e.medical) return 3
   // One point each for a vulnerable person, no blanket, and a night under 5 °C.
   let score = 0
   if (e.who === 'elder' || e.who === 'child' || e.who === 'family') score++

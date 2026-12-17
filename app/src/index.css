@@ -336,10 +336,10 @@ p {
 .geo-lamp.lamp-claimed .frame {
   background: var(--glow);
 }
-.geo-lamp.lamp-reached .glow {
+.geo-lamp.lamp-closed .glow {
   display: none;
 }
-.geo-lamp.lamp-reached .flame {
+.geo-lamp.lamp-closed .flame {
   background: var(--soft);
   opacity: 0.6;
 }
@@ -420,7 +420,7 @@ p {
   background: var(--glow);
   color: var(--ink);
 }
-.band-reached {
+.band-closed {
   background: var(--ash);
   color: var(--paper);
 }
@@ -435,7 +435,7 @@ p {
   text-wrap: balance;
   padding-right: 56px;
 }
-.is-reached .paper-title,
+.is-closed .paper-title,
 .struck {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
@@ -1018,7 +1018,7 @@ p {
 .dot-claimed {
   background: var(--glow);
 }
-.dot-reached {
+.dot-closed {
   background: var(--ash-2);
 }
 .rrow-state {
@@ -1029,7 +1029,7 @@ p {
   font-size: 14px;
   color: var(--soft);
 }
-.rrow-reached .rrow-place {
+.rrow-closed .rrow-place {
   text-decoration: line-through;
   color: var(--soft);
 }
@@ -1167,7 +1167,7 @@ p {
   background: var(--glow);
   color: var(--ink);
 }
-.pill-reached {
+.pill-closed {
   background: var(--ash-2);
   color: var(--paper);
 }
@@ -1216,7 +1216,7 @@ p {
 .ev-claimed {
   border-left-color: var(--glow);
 }
-.ev-reached {
+.ev-closed {
   border-left-color: var(--ink);
   font-weight: 600;
 }
@@ -1328,4 +1328,202 @@ p {
   .ctl-list {
     max-height: none;
   }
+}
+
+/* ---- Duty bar (volunteer) ---- */
+.duty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
+  background: var(--night);
+  border-bottom: 4px solid var(--ash);
+  font-size: 13px;
+}
+.duty-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 36px;
+  padding: 0 var(--s3);
+  background: var(--night-2);
+  border: 2px solid var(--ash-2);
+  color: var(--soft);
+  font: 700 14px/1 var(--f-ui);
+  cursor: pointer;
+}
+.duty-toggle i {
+  width: 10px;
+  height: 10px;
+  background: var(--ash-2);
+}
+.duty-toggle.on {
+  border-color: var(--glow);
+  color: var(--flame);
+}
+.duty-toggle.on i {
+  background: var(--glow);
+}
+.duty-pos {
+  color: var(--soft);
+}
+.duty-pos .num {
+  color: var(--glow);
+}
+.duty-alerts {
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--glow);
+}
+
+/* ---- Rescue card additions ---- */
+.alert-strip {
+  padding: 6px var(--s3);
+  background: var(--flame);
+  color: var(--ink);
+  font: 700 14px/1.3 var(--f-ui);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alert-strip {
+    animation: blink 1.2s steps(2, jump-none) 3;
+  }
+}
+.band-overdue {
+  background: repeating-linear-gradient(-45deg, var(--ember) 0 8px, #b8381f 8px 16px);
+  color: var(--ember-ink);
+}
+.tag-medical {
+  background: var(--ember);
+  border-color: var(--ember);
+  color: var(--ember-ink);
+}
+.btn-112 {
+  width: 100%;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 56px;
+  background: var(--ember);
+  color: var(--ember-ink);
+  box-shadow: inset 0 -4px 0 #9e2a14;
+  font-size: 19px;
+}
+.btn-112 .btn-sub {
+  color: var(--flame);
+  font: 600 12px/1 var(--f-ui);
+}
+.btn-112:hover {
+  background: #ea5a3c;
+}
+.bubble-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.call-112 {
+  margin: 0 var(--s4);
+  width: calc(100% - 2 * var(--s4));
+}
+.paper-outcome {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 700;
+}
+.outcomes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+  padding: 0;
+  border: 0;
+}
+.outcomes legend {
+  padding: 0;
+  margin-bottom: var(--s2);
+  font: 600 13px/1.3 var(--f-ui);
+  color: var(--ink-2);
+}
+.btn.outcome {
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.btn.outcome:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+.btn.outcome-blanket,
+.btn.outcome-shelter {
+  background: var(--ink);
+  color: var(--flame);
+}
+.btn.outcome-blanket:hover:not(:disabled),
+.btn.outcome-shelter:hover:not(:disabled) {
+  background: #2a2119;
+}
+.btn.outcome-medical {
+  grid-column: 1 / -1;
+}
+.linkbtn-ink {
+  justify-self: start;
+  padding: var(--s1) 0;
+  color: #7a3f12;
+  font-weight: 600;
+}
+.linkbtn-ink:hover {
+  color: var(--ink);
+}
+.paper-note.small {
+  font-size: 12px;
+  margin-top: -6px;
+}
+
+/* ---- Control actions ---- */
+.actions {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 2px dashed var(--paper-2);
+}
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--s2);
+}
+.paper .field span {
+  color: var(--ink-2);
+}
+.paper .field select {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.actions .btn {
+  min-height: 40px;
+  font-size: 15px;
+}
+.actions .btn-ghost {
+  color: var(--ink);
+}
+.ev-released {
+  border-left-color: var(--ember);
+}
+.ev-report {
+  border-left-color: var(--shell);
+}
+.ev-overdue {
+  border-left-color: #9e2a14;
+  font-weight: 700;
+}
+.ev-closed {
+  border-left-color: var(--ink);
+  font-weight: 600;
 }

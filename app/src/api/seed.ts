@@ -20,13 +20,13 @@ export const DEMO_STEP_MS = 30_000
 
 export function seedState(now = Date.now()): DemoState {
   return {
-    version: 1,
+    version: 4,
     seq: 103,
     stepMs: DEMO_STEP_MS,
     volunteers: [
-      { id: 'ojas', name: { hi: 'ओजस', en: 'Ojas' }, pickupId: 'p-ito', at: { lat: 28.6322, lng: 77.2362 } },
-      { id: 'yash', name: { hi: 'यश', en: 'Yash' }, pickupId: 'p-kashmere', at: { lat: 28.6551, lng: 77.2262 } },
-      { id: 'vishakha', name: { hi: 'विशाखा', en: 'Vishakha' }, pickupId: 'p-nizamuddin', at: { lat: 28.5921, lng: 77.2471 } },
+      { id: 'ojas', name: { hi: 'ओजस', en: 'Ojas' }, pickupId: 'p-ito', at: { lat: 28.6322, lng: 77.2362 }, onDuty: true, atSource: 'demo' },
+      { id: 'yash', name: { hi: 'यश', en: 'Yash' }, pickupId: 'p-kashmere', at: { lat: 28.6551, lng: 77.2262 }, onDuty: true, atSource: 'demo' },
+      { id: 'vishakha', name: { hi: 'विशाखा', en: 'Vishakha' }, pickupId: 'p-nizamuddin', at: { lat: 28.5921, lng: 77.2471 }, onDuty: true, atSource: 'demo' },
     ],
     pickups: [
       { id: 'p-ito', name: { hi: 'ITO पॉइंट', en: 'ITO point' }, at: { lat: 28.6301, lng: 77.2385 }, stock: 12, capacity: 12 },
@@ -57,6 +57,12 @@ export function seedState(now = Date.now()): DemoState {
         urgency: 2,
         tempC: 4,
         seenBy: [],
+        medical: false,
+        reports: 1,
+        escalateFrom: now - 90_000,
+        skipped: [],
+        plan: ['yash', 'ojas', 'vishakha'],
+        log: [],
       },
       {
         id: 'R-101',
@@ -76,9 +82,20 @@ export function seedState(now = Date.now()): DemoState {
         tempC: 5,
         claimedBy: 'ojas',
         claimedAt: now - 36 * 60_000,
-        reachedAt: now - 12 * 60_000,
+        closedAt: now - 12 * 60_000,
+        outcome: 'shelter',
+        closedBy: 'ojas',
         shelterId: 's-ito',
         seenBy: ['ojas', 'yash', 'vishakha'],
+        medical: false,
+        reports: 1,
+        escalateFrom: now - 40 * 60_000,
+        skipped: [],
+        plan: ['ojas', 'vishakha', 'yash'],
+        log: [
+          { at: now - 36 * 60_000, kind: 'claimed', by: 'ojas' },
+          { at: now - 12 * 60_000, kind: 'closed', by: 'ojas', outcome: 'shelter' },
+        ],
       },
     ],
   }

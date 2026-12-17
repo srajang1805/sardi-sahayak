@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, landmarkById } from '../api'
-import { distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
-import type { DemoState, Rescue, Volunteer as V } from '../api/types'
+import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
+import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { NavButton, PixelIcon, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
-import { useDemo, useNow } from '../lib/hooks'
+import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { useLang } from '../lib/i18n'
 
 const VOL_KEY = 'sardi-sahayak:volunteer'
+const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'declined']
 
 function volunteerFromHash(): string | null {
   const q = location.hash.split('?')[1]
@@ -54,22 +55,45 @@ function PickVolunteer({ onPick }: { onPick: (id: string) => void }) {
 }
 
 type Row = { r: Rescue; st: Status }
+const isOpen = (st: Status) => st.state === 'waiting' || st.state === 'escalated'
 
 function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
-  const { t, pick } = useLang()
+  const { lang, t, pick } = useLang()
   const viewer = useMemo(() => ({ kind: 'volunteer' as const, id }), [id])
   const state = useDemo(viewer)
   const now = useNow()
+  const geo = useGeolocation()
+  const alerts = useAlerts()
   const me = state.volunteers.find((v) => v.id === id)
   const pickup = state.pickups.find((p) => p.id === me?.pickupId)
   const [selected, setSelected] = useState<string | null>(null)
 
   const rows: Row[] = state.rescues.map((r) => ({ r, st: rescueStatus(r, state, now) }))
   const mine = rows.find((x) => x.r.claimedBy === id && x.st.state === 'claimed')
-  const open = rows.filter((x) => x.st.state === 'waiting' || x.st.state === 'escalated')
-  const done = rows.filter((x) => x.st.state === 'reached' || (x.st.state === 'claimed' && x.r.claimedBy !== id))
-  const alertingMe = open.find((x) => x.st.alerted?.id === id)
-  const focus = rows.find((x) => x.r.id === selected) ?? mine ?? alertingMe ?? open[0]
+  const open = rows.filter((x) => isOpen(x.st))
+  const done = rows.filter((x) => x.st.state === 'closed' || (x.st.state === 'claimed' && x.r.claimedBy !== id))
+  const alertingMe = open.filter((x) => x.st.alerted.some((v) => v.id === id))
+  const focus = rows.find((x) => x.r.id === selected) ?? mine ?? alertingMe[0] ?? open[0]
+
+  // The phone's GPS replaces the demo position, so "nearest volunteer" is real.
+  useEffect(() => {
+    if (geo.fix) api.updatePosition(id, geo.fix)
+  }, [geo.fix, id])
+
+  // Ring once for each rescue that starts alerting this volunteer.
+  const alertKey = alertingMe.map((x) => x.r.id).join(',')
+  const rang = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const ids = alertKey ? alertKey.split(',') : []
+    const fresh = ids.filter((x) => !rang.current.has(x))
+    rang.current = new Set(ids)
+    if (fresh.length) {
+      const r = state.rescues.find((x) => x.id === fresh[0])
+      const lm = r && landmarkById(r.landmarkId)
+      alerts.ring(t('notifTitle'), lm ? `${lm.name[lang]} ${t('nearArea')}` : t('alertingYou'))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alertKey])
 
   // Stock flash when a blanket leaves the strip.
   const [flash, setFlash] = useState(false)
@@ -91,6 +115,19 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
 
   if (!me || !pickup) return null
 
+  const goOnDuty = async () => {
+    const next = !me.onDuty
+    await api.setDuty(id, next)
+    if (next) {
+      alerts.enable()
+      geo.start()
+    }
+  }
+  const turnOnAlerts = () => {
+    alerts.enable()
+    geo.start()
+  }
+
   const mapRescues: MapRescue[] = rows.map(({ r, st }) => ({
     id: r.id,
     urgency: r.urgency,
@@ -99,7 +136,7 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
     accuracyM: r.accuracyM,
     state: st.state,
     mine: r.claimedBy === id,
-    unseen: (st.state === 'waiting' || st.state === 'escalated') && !r.seenBy.includes(id),
+    unseen: isOpen(st) && !r.seenBy.includes(id),
   }))
   const myShelter = mine && state.shelters.find((s) => s.id === mine.r.shelterId)
   const route = mine?.r.exact ? [me.at, mine.r.exact, ...(myShelter ? [myShelter.at] : [])] : undefined
@@ -112,6 +149,28 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
           <span className="who-switch">{t('switchVolunteer')}</span>
         </button>
       </TopBar>
+      <div className="duty">
+        <button className={`duty-toggle${me.onDuty ? ' on' : ''}`} onClick={goOnDuty} aria-pressed={me.onDuty}>
+          <i aria-hidden="true" />
+          {me.onDuty ? t('onDuty') : t('offDuty')}
+        </button>
+        <span className="duty-pos">
+          {me.atSource === 'gps' ? (
+            <>
+              {t('gpsTag')} <span className="num">±{me.accuracyM} {t('metres')}</span>
+            </>
+          ) : (
+            t('posDemo')
+          )}
+        </span>
+        {me.onDuty && !alerts.enabled ? (
+          <button className="linkbtn duty-alerts" onClick={turnOnAlerts}>
+            {t('alertsEnable')}
+          </button>
+        ) : (
+          <span className="duty-pos">{me.onDuty ? t('alertsOn') : t('dutyHintOff')}</span>
+        )}
+      </div>
       <GeoMap
         rescues={mapRescues}
         shelters={state.shelters}
@@ -148,38 +207,58 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
   const shelter = state.shelters.find((s) => s.id === r.shelterId)
   const claimer = state.volunteers.find((v) => v.id === r.claimedBy)
   const pickup = state.pickups.find((p) => p.id === me.pickupId)
+  const current = activeClaim(me.id, state)
+  const busy = !!current && current.id !== r.id
+  const noStock = (pickup?.stock ?? 0) <= 0
+  const alertingMe = st.alerted.some((v) => v.id === me.id)
   const ago = useAgo()
 
-  async function claim() {
+  async function run(fn: () => Promise<unknown>) {
     setPending(true)
     setMsg(null)
-    const res = await api.claim(r.id, me.id)
+    await fn()
     setPending(false)
-    if (!res.ok) {
+  }
+  const claim = () =>
+    run(async () => {
+      const res = await api.claim(r.id, me.id)
+      if (res.ok) return
       if (res.reason === 'taken') {
         const by = state.volunteers.find((v) => v.id === res.by)
         setMsg(`${t('takenBy')} ${by ? pick(by.name) : ''}`)
-      } else setMsg(t(res.reason === 'no-stock' ? 'noStock' : 'goneNow'))
-    }
-  }
-  async function reached() {
-    setPending(true)
-    await api.reached(r.id, me.id)
-    setPending(false)
-  }
+      } else setMsg(t(res.reason === 'no-stock' ? 'noStock' : res.reason === 'busy' ? 'busy' : 'goneNow'))
+    })
 
   const right = st.state === 'waiting' ? `${t('nextIn')} ${fmtClock(st.msLeft)}` : r.id
   return (
-    <article className={`paper rescue-card${st.state === 'reached' ? ' is-reached' : ''}`} aria-labelledby={`h-${r.id}`}>
+    <article className={`paper rescue-card${st.state === 'closed' ? ' is-closed' : ''}`} aria-labelledby={`h-${r.id}`}>
       <StateBand state={st.state} right={right} />
+      {st.state === 'claimed' && st.overdue && <div className="band band-overdue">{t('overdue')}</div>}
+      {alertingMe && (
+        <div className="alert-strip" role="status">
+          {t('alertingYou')}
+          {st.alerted.length > 1 && (
+            <span>
+              {' · '}
+              {t('alsoAlerted')}: {st.alerted.filter((v) => v.id !== me.id).map((v) => pick(v.name)).join(', ')}
+            </span>
+          )}
+        </div>
+      )}
       <div className="paper-body">
         {isMine && st.state === 'claimed' && <span className="stamp" aria-hidden="true">{t('stamped')}</span>}
         <h2 id={`h-${r.id}`} className="paper-title">
           {isMine || !lm ? rescueHeadline(r, lang) : r.nearKm > 1 ? `${lm.name[lang]} ${t('nearArea')} (${r.nearKm.toFixed(1)} ${t('km')})` : `${lm.name[lang]} ${t('nearArea')}`}
         </h2>
         <div className="tags">
+          {r.medical && <span className="tag tag-medical">{t('medicalTag')}</span>}
           <Urgency level={r.urgency} />
           {r.noBlanket && <span className="tag">{t('noBlanket')}</span>}
+          {r.reports > 1 && (
+            <span className="tag">
+              <span className="num">{r.reports}</span> {t('reportsN')}
+            </span>
+          )}
           <span className="tag num">{r.tempC}°C</span>
           <span className="tag">{ago(now - r.createdAt)}</span>
           {isMine && r.exact && (
@@ -197,38 +276,62 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
             <span>{t('heard')}</span>“{r.transcript}”
           </blockquote>
         )}
-        {!isMine && (st.state === 'waiting' || st.state === 'escalated') && <p className="paper-note">{t('exactAfterClaim')}</p>}
+        {!isMine && isOpen(st) && <p className="paper-note">{t('exactAfterClaim')}</p>}
         {!isMine && st.state === 'claimed' && claimer && <p className="paper-note">{pick(claimer.name)} {t('ev_claimed')}</p>}
-
-        {isMine && st.state === 'claimed' && shelter && (
-          <div className="shelter-line">
-            <PixelIcon name="house" size={14} />
-            <span>
-              {t('shelterFor')}: <b>{pick(shelter.name)}</b> · <span className="num">{shelter.free}</span> {t('bedsFree')} <span className="sim-tag">{t('simulated')}</span>
-            </span>
-          </div>
+        {st.state === 'closed' && r.outcome && (
+          <p className="paper-outcome">
+            <PixelIcon name="check" size={14} /> {t(`out_${r.outcome}`)}
+          </p>
         )}
 
-        {(st.state === 'waiting' || st.state === 'escalated') && (
-          <button className="btn btn-claim" onClick={claim} disabled={pending || (pickup?.stock ?? 0) <= 0} aria-busy={pending}>
-            {pending ? t('claiming') : t('claim')}
-            {!pending && <span className="btn-sub">{t('claimSub')}</span>}
-          </button>
+        {r.medical && st.state !== 'closed' && (isMine || isOpen(st)) && (
+          <a className="btn btn-112" href="tel:112">
+            {t('call112')}
+            <span className="btn-sub">{t('call112Sub')}</span>
+          </a>
         )}
-        {isMine && st.state === 'claimed' && (
+
+        {isOpen(st) && (
           <>
-            <p className="paper-note">{t('takeBlanket')}</p>
-            {r.exact && <NavButton to={r.exact} from={me.at} label={t('navToPerson')} />}
-            <div className="btn-row">
-              {shelter && <NavButton to={shelter.at} from={r.exact ?? me.at} label={t('navToShelter')} variant="ghost" />}
-              <button className="btn btn-done" onClick={reached} disabled={pending}>
-                <PixelIcon name="check" size={14} />
-                {t('reachedBtn')}
-              </button>
-            </div>
+            <button className="btn btn-claim" onClick={claim} disabled={pending || noStock || busy} aria-busy={pending}>
+              {pending ? t('claiming') : t('claim')}
+              {!pending && <span className="btn-sub">{t('claimSub')}</span>}
+            </button>
+            {busy && <p className="paper-note">{t('busy')}</p>}
+            {noStock && !busy && <p className="paper-error">{t('noStock')}</p>}
           </>
         )}
-        {(pickup?.stock ?? 0) <= 0 && st.state === 'waiting' && <p className="paper-error">{t('noStock')}</p>}
+
+        {isMine && st.state === 'claimed' && (
+          <>
+            {st.overdue && <p className="paper-error">{t('overdueHint')}</p>}
+            <p className="paper-note">{t('takeBlanket')}</p>
+            {r.exact && <NavButton to={r.exact} from={me.at} label={t('navToPerson')} />}
+            {shelter && (
+              <div className="shelter-line">
+                <PixelIcon name="house" size={14} />
+                <span>
+                  {t('shelterFor')}: <b>{pick(shelter.name)}</b> · <span className="num">{shelter.free}</span> {t('bedsFree')} <span className="sim-tag">{t('simulated')}</span>
+                </span>
+              </div>
+            )}
+            {shelter && <NavButton to={shelter.at} from={r.exact ?? me.at} label={t('navToShelter')} variant="ghost" />}
+
+            <fieldset className="outcomes" disabled={pending}>
+              <legend>{t('howEnded')}</legend>
+              {OUTCOMES.map((o) => (
+                <button key={o} className={`btn outcome outcome-${o}`} onClick={() => run(() => api.close(r.id, me.id, o))}>
+                  {t(`out_${o}`)}
+                </button>
+              ))}
+            </fieldset>
+
+            <button className="linkbtn linkbtn-ink" onClick={() => run(() => api.release(r.id, me.id))} disabled={pending}>
+              {t('release')}
+            </button>
+            <p className="paper-note small">{t('releaseHint')}</p>
+          </>
+        )}
         {msg && <p className="paper-error" role="alert">{msg}</p>}
       </div>
     </article>
@@ -243,13 +346,13 @@ function RescueList({ title, rows, me, onPick }: { title: string; rows: Row[]; m
       <ul>
         {rows.map(({ r, st }) => {
           const lm = landmarkById(r.landmarkId)
-          const unseen = (st.state === 'waiting' || st.state === 'escalated') && !r.seenBy.includes(me.id)
+          const unseen = isOpen(st) && !r.seenBy.includes(me.id)
           return (
             <li key={r.id}>
               <button className={`rrow rrow-${st.state}${unseen ? ' unseen' : ''}`} onClick={() => onPick(r.id)}>
                 <span className={`rrow-dot dot-${st.state}`} aria-hidden="true" />
                 <span className="rrow-place">{r.claimedBy === me.id ? rescueHeadline(r, lang) : lm?.name[lang]}</span>
-                <span className="rrow-state">{t(`st_${st.state}`)}</span>
+                <span className="rrow-state">{st.state === 'closed' && r.outcome ? t(`out_${r.outcome}`) : t(`st_${st.state}`)}</span>
                 <span className="rrow-km num">{distanceKm(me.at, r.exact ?? r.area).toFixed(1)} {t('km')}</span>
               </button>
             </li>

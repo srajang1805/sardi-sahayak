@@ -197,3 +197,60 @@ export function useGeolocation() {
 
   return { status, fix, start, current }
 }
+
+// ---- Alerts: a volunteer must hear a rescue, not just see it ----
+
+let audioCtx: AudioContext | null = null
+
+/**
+ * Sound needs one tap to unlock on phones, and notifications need permission; both are
+ * asked for from the same tap. ring() plays a three-note square-wave chirp, vibrates, and
+ * posts a system notification when the tab is in the background.
+ */
+export function useAlerts() {
+  const [enabled, setEnabled] = useState(() => audioCtx?.state === 'running')
+
+  const enable = useCallback(async () => {
+    try {
+      audioCtx ??= new AudioContext()
+      await audioCtx.resume()
+    } catch {
+      /* no audio on this device */
+    }
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission()
+      } catch {
+        /* ignored */
+      }
+    }
+    setEnabled(true)
+  }, [])
+
+  const ring = useCallback((title: string, body: string) => {
+    if (audioCtx && audioCtx.state === 'running') {
+      const t0 = audioCtx.currentTime
+      ;[880, 660, 990].forEach((f, i) => {
+        const o = audioCtx!.createOscillator()
+        const g = audioCtx!.createGain()
+        o.type = 'square'
+        o.frequency.value = f
+        g.gain.setValueAtTime(0.08, t0 + i * 0.16)
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.16 + 0.14)
+        o.connect(g).connect(audioCtx!.destination)
+        o.start(t0 + i * 0.16)
+        o.stop(t0 + i * 0.16 + 0.15)
+      })
+    }
+    navigator.vibrate?.([200, 100, 200, 100, 300])
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body, tag: 'sardi-sahayak-rescue', icon: '/icon-192.png' })
+      } catch {
+        /* some mobile browsers only allow notifications from a service worker */
+      }
+    }
+  }, [])
+
+  return { enabled, enable, ring }
+}

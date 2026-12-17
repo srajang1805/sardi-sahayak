@@ -6,7 +6,7 @@ import { useDemo, useGeolocation, useNow, useSpeechInput, useTemperature, speak 
 import { useLang } from '../lib/i18n'
 import { NavButton, PixelIcon, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
-type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual }
+type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean }
 const MY_KEY = 'sardi-sahayak:my-report'
 const VIEWER = { kind: 'reporter' } as const
 
@@ -41,7 +41,7 @@ export function Reporter() {
     const gps = geo.status === 'denied' || geo.status === 'unavailable' ? null : await geo.current(4000)
     const res: ReportResult = await api.report(clean, temp.c, mode, gps)
     setBusy(false)
-    setTurns((x) => [...x, { who: 'sahayak', text: res.reply }])
+    setTurns((x) => [...x, { who: 'sahayak', text: res.reply, medical: res.medical }])
     speak(res.reply[lang], lang)
     if (res.rescue) {
       sessionStorage.setItem(MY_KEY, res.rescue.id)
@@ -106,9 +106,17 @@ export function Reporter() {
               <p>{turn.text}</p>
             </div>
           ) : (
-            <div key={i} className="bubble bubble-sahayak">
+            <div key={i} className="bubble-group">
+            <div className="bubble bubble-sahayak">
               <span className="bubble-who">{t('sahayak')}</span>
               <p>{pick(turn.text)}</p>
+            </div>
+            {turn.medical && (
+              <a className="btn btn-112 call-112" href="tel:112">
+                {t('call112')}
+                <span className="btn-sub">{t('call112Sub')}</span>
+              </a>
+            )}
             </div>
           ),
         )}
@@ -206,9 +214,9 @@ function MyRescue({ id }: { id: string }) {
       <div className="paper-body">
         <h2 className="paper-title">{rescueHeadline(r, lang)}</h2>
         <p className="paper-meta">
-          {st.state === 'waiting' && st.alerted && `${pick(st.alerted.name)} · ${t('alerted')}`}
+          {st.state === 'waiting' && st.alerted.length > 0 && `${st.alerted.map((v) => pick(v.name)).join(', ')} · ${t('alerted')}`}
           {st.state === 'claimed' && claimer && `${pick(claimer.name)} ${t('ev_claimed')}`}
-          {st.state === 'reached' && sh && `${t('ev_reached')} · ${pick(sh.name)}`}
+          {st.state === 'closed' && r.outcome && `${t(`out_${r.outcome}`)}${r.outcome === 'shelter' && sh ? ` · ${pick(sh.name)}` : ''}`}
           {st.state === 'escalated' && t('ev_escalated')}
         </p>
       </div>
@@ -222,7 +230,7 @@ function ShelterCard({ shelter }: { shelter: Shelter }) {
   const live = state.shelters.find((s) => s.id === shelter.id) ?? shelter
   return (
     <section className="paper">
-      <div className="band band-reached">
+      <div className="band band-closed">
         <span>{t('shelterFor')}</span>
         <span className="band-right sim-tag">{t('simulated')}</span>
       </div>

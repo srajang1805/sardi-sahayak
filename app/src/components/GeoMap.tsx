@@ -41,7 +41,7 @@ const ll = (p: LatLng): L.LatLngTuple => [p.lat, p.lng]
 const LAMP_SIZE = { 1: 28, 2: 36, 3: 46 } as const
 
 function lampIcon(r: MapRescue, selected: boolean) {
-  const size = r.state === 'reached' ? 24 : LAMP_SIZE[r.urgency]
+  const size = r.state === 'closed' ? 24 : LAMP_SIZE[r.urgency]
   const cls = ['geo-lamp', `lamp-${r.state}`, r.unseen ? 'lamp-unseen' : '', selected ? 'lamp-selected' : '', `u${r.urgency}`].join(' ')
   return L.divIcon({
     className: '',
@@ -126,10 +126,10 @@ export function GeoMap({ rescues, shelters = [], pickups = [], me, route, select
       const selected = r.id === selectedId
       const exact = r.exact
       const at = exact ?? r.area
-      if (!exact && r.state !== 'reached') {
+      if (!exact && r.state !== 'closed') {
         // Unclaimed for this viewer: show only the rough area.
         L.circle(ll(r.area), { radius: AREA_RADIUS_M, className: `geo-area area-${r.state}`, interactive: false }).addTo(g)
-      } else if (exact && r.accuracyM && r.state !== 'reached') {
+      } else if (exact && r.accuracyM && r.state !== 'closed') {
         L.circle(ll(exact), { radius: r.accuracyM, className: 'geo-accuracy', interactive: false }).addTo(g)
       }
       const mk = L.marker(ll(at), {
@@ -137,10 +137,10 @@ export function GeoMap({ rescues, shelters = [], pickups = [], me, route, select
         title: `${r.id}, ${t(`st_${r.state}`)}`,
         alt: `${r.id}, ${t(`st_${r.state}`)}`,
         keyboard: !!onSelectRef.current,
-        zIndexOffset: selected ? 1000 : r.state === 'reached' ? -100 : 0,
+        zIndexOffset: selected ? 1000 : r.state === 'closed' ? -100 : 0,
       }).addTo(g)
       mk.on('click', () => onSelectRef.current?.(r.id))
-      if (r.state !== 'reached') pts.push(ll(at))
+      if (r.state !== 'closed') pts.push(ll(at))
     })
 
     if (!fitted.current && pts.length) {

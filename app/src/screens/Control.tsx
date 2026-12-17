@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api'
-import { rescueStatus, type Status } from '../api/escalation'
+import { CLAIM_TIMEOUT_STEPS, ineligibleReason, rescueStatus, type Status } from '../api/escalation'
 import { DEMO_STEP_MS } from '../api/seed'
-import type { DemoState, Rescue } from '../api/types'
+import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { PixelIcon, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
@@ -11,23 +11,32 @@ import { useLang, type StringKey } from '../lib/i18n'
 const VIEWER = { kind: 'control' } as const
 const REAL_STEP_MS = 15 * 60_000
 
-type Ev = { at: number; text: string; kind: 'created' | 'alert' | 'timeout' | 'claimed' | 'reached' | 'escalated' }
+type Ev = { at: number; text: string; kind: 'created' | 'alert' | 'timeout' | 'claimed' | 'closed' | 'escalated' | 'report' | 'released' | 'overdue' }
+const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'declined']
 
-function events(r: Rescue, st: Status, state: DemoState, pick: (b: { hi: string; en: string }) => string, tt: (k: StringKey) => string): Ev[] {
+/** Alert waves are derived from timestamps; claims, releases, merges and closes come from the log. */
+function events(r: Rescue, st: Status, state: DemoState, pick: (b: { hi: string; en: string }) => string, tt: (k: StringKey) => string, now: number): Ev[] {
+  const name = (id?: string) => (id === 'control' ? tt('by_control') : pick(state.volunteers.find((v) => v.id === id)?.name ?? { hi: '?', en: '?' }))
   const out: Ev[] = [{ at: r.createdAt, kind: 'created', text: tt('ev_created') }]
-  const end = r.claimedAt ?? Date.now()
-  st.order.forEach((v, i) => {
-    const at = r.createdAt + i * state.stepMs
-    if (at > end) return
-    if (i > 0) out.push({ at, kind: 'timeout', text: `${pick(st.order[i - 1].name)}: ${tt('ev_timeout')}` })
-    out.push({ at, kind: 'alert', text: `${pick(v.name)} ${tt('ev_alert')}` })
-  })
-  if (st.state === 'escalated') out.push({ at: r.createdAt + st.order.length * state.stepMs, kind: 'escalated', text: tt('ev_escalated') })
-  const claimer = state.volunteers.find((v) => v.id === r.claimedBy)
-  if (r.claimedAt && claimer) out.push({ at: r.claimedAt, kind: 'claimed', text: `${pick(claimer.name)} ${tt('ev_claimed')}` })
-  const sh = state.shelters.find((s) => s.id === r.shelterId)
-  if (r.reachedAt) out.push({ at: r.reachedAt, kind: 'reached', text: `${tt('ev_reached')}${sh ? ` · ${pick(sh.name)}` : ''}` })
-  return out
+  for (const e of r.log) {
+    if (e.kind === 'report') out.push({ at: e.at, kind: 'report', text: tt('ev_report') })
+    if (e.kind === 'claimed') out.push({ at: e.at, kind: 'claimed', text: `${name(e.by)} ${tt('ev_claimed')}` })
+    if (e.kind === 'assigned') out.push({ at: e.at, kind: 'claimed', text: `${name(e.by)} ${tt('ev_assigned')}` })
+    if (e.kind === 'released') out.push({ at: e.at, kind: 'released', text: e.by === 'control' ? tt('ev_releasedCtl') : `${name(e.by)} ${tt('ev_released')}` })
+    if (e.kind === 'closed') out.push({ at: e.at, kind: 'closed', text: `${tt('ev_closed')}: ${e.outcome ? tt(`out_${e.outcome}`) : ''} (${name(e.by)})` })
+  }
+  // The current round of alerts, from the last (re)start until a claim or the end of the waves.
+  if (st.state === 'waiting' || st.state === 'escalated') {
+    st.waves.forEach((wave, i) => {
+      const at = r.escalateFrom + i * st.step
+      if (at > now) return
+      if (i > 0) out.push({ at, kind: 'timeout', text: `${st.waves[i - 1].map((v) => pick(v.name)).join(', ')}: ${tt('ev_timeout')}` })
+      out.push({ at, kind: 'alert', text: `${wave.map((v) => pick(v.name)).join(', ')} ${tt('ev_alert')}` })
+    })
+    if (st.state === 'escalated') out.push({ at: r.escalateFrom + st.waves.length * st.step, kind: 'escalated', text: tt('ev_escalated') })
+  }
+  if (st.overdue && r.claimedAt) out.push({ at: r.claimedAt + state.stepMs * CLAIM_TIMEOUT_STEPS, kind: 'overdue', text: tt('ev_overdue') })
+  return out.sort((a, b) => a.at - b.at)
 }
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
@@ -40,8 +49,10 @@ export function Control() {
   const [confirming, setConfirming] = useState(false)
 
   const rows = state.rescues.map((r) => ({ r, st: rescueStatus(r, state, now) }))
-  const order = { escalated: 0, waiting: 1, claimed: 2, reached: 3 } as const
-  rows.sort((a, b) => order[a.st.state] - order[b.st.state] || b.r.createdAt - a.r.createdAt)
+  const order = { escalated: 0, waiting: 1, claimed: 2, closed: 3 } as const
+  // Anything needing the coordinator first: escalated, overdue, then the rest.
+  const rank = (x: (typeof rows)[number]) => (x.st.overdue ? 0 : order[x.st.state])
+  rows.sort((a, b) => rank(a) - rank(b) || b.r.createdAt - a.r.createdAt)
   const focus = rows.find((x) => x.r.id === selected) ?? rows[0]
 
   const mapRescues: MapRescue[] = rows.map(({ r, st }) => ({ id: r.id, urgency: r.urgency, area: r.area, exact: r.exact, accuracyM: r.accuracyM, state: st.state, mine: false, unseen: st.state === 'waiting' && r.seenBy.length === 0 }))
@@ -71,13 +82,17 @@ export function Control() {
                   <td className="num">
                     <button className="rowbtn" onClick={() => setSelected(r.id)} aria-pressed={focus?.r.id === r.id}>{r.id}</button>
                   </td>
-                  <td className={st.state === 'reached' ? 'struck' : ''}>{rescueHeadline(r, lang)}</td>
+                  <td className={st.state === 'closed' ? 'struck' : ''}>
+                    {r.medical && <span className="tag tag-medical">{t('medicalTag')}</span>} {rescueHeadline(r, lang)}
+                    {r.reports > 1 && <span className="pill-sub">{r.reports} {t('reportsN')}</span>}
+                  </td>
                   <td><Urgency level={r.urgency} /></td>
                   <td>
-                    <span className={`pill pill-${st.state}`}>{t(`st_${st.state}`)}</span>
-                    {st.state === 'waiting' && st.alerted && (
-                      <span className="pill-sub num">{pick(st.alerted.name)} · {fmtClock(st.msLeft)}</span>
+                    <span className={`pill pill-${st.overdue ? 'escalated' : st.state}`}>{st.overdue ? t('overdue') : t(`st_${st.state}`)}</span>
+                    {st.state === 'waiting' && st.alerted.length > 0 && (
+                      <span className="pill-sub num">{st.alerted.map((v) => pick(v.name)).join(', ')} · {fmtClock(st.msLeft)}</span>
                     )}
+                    {st.state === 'closed' && r.outcome && <span className="pill-sub">{t(`out_${r.outcome}`)}</span>}
                   </td>
                 </tr>
               ))}
@@ -102,13 +117,14 @@ export function Control() {
                 )}
                 <h3 className="sub-title">{t('timeline')}</h3>
                 <ol className="timeline">
-                  {events(focus.r, focus.st, state, pick, t).map((e, i) => (
+                  {events(focus.r, focus.st, state, pick, t, now).map((e, i) => (
                     <li key={i} className={`ev ev-${e.kind}`}>
                       <span className="ev-time num">{clock(e.at)}</span>
                       <span className="ev-text">{e.text}</span>
                     </li>
                   ))}
                 </ol>
+                {focus.st.state !== 'closed' && <Actions r={focus.r} st={focus.st} state={state} />}
               </div>
             </article>
           )}
@@ -179,5 +195,77 @@ export function Control() {
         </aside>
       </div>
     </div>
+  )
+}
+
+/** What the coordinator can do: hand an open rescue to a volunteer, pull back a stuck claim, or record how it ended. */
+function Actions({ r, st, state }: { r: Rescue; st: Status; state: DemoState }) {
+  const { t, pick } = useLang()
+  const [who, setWho] = useState('')
+  const [outcome, setOutcome] = useState<Outcome>('blanket')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    setMsg(null)
+    await fn()
+    setBusy(false)
+  }
+  const options = state.volunteers.map((v) => ({ v, why: ineligibleReason(v, r, state) }))
+  const firstFree = options.find((o) => o.why === null)?.v.id ?? ''
+  const pickWho = who || firstFree
+
+  return (
+    <section className="actions" aria-label={t('actions')}>
+      <h3 className="sub-title">{t('actions')}</h3>
+      {!r.claimedBy ? (
+        <div className="action-row">
+          <label className="field">
+            <span>{t('assignTo')}</span>
+            <select value={pickWho} onChange={(e) => setWho(e.target.value)} disabled={busy}>
+              {options.map(({ v, why }) => (
+                <option key={v.id} value={v.id} disabled={why === 'no-stock' || why === 'busy'}>
+                  {pick(v.name)}
+                  {why ? ` (${t(`why_${why}`)})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="btn btn-done"
+            disabled={busy || !pickWho}
+            onClick={() =>
+              run(async () => {
+                const res = await api.claim(r.id, pickWho, 'control')
+                if (!res.ok) setMsg(t(res.reason === 'no-stock' ? 'noStock' : res.reason === 'busy' ? 'busy' : 'goneNow'))
+              })
+            }
+          >
+            {t('assign')}
+          </button>
+        </div>
+      ) : (
+        <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.release(r.id, 'control'))}>
+          {t('releaseCtl')}
+          {st.overdue ? ` · ${t('overdue')}` : ''}
+        </button>
+      )}
+      <div className="action-row">
+        <label className="field">
+          <span>{t('closeAs')}</span>
+          <select value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)} disabled={busy}>
+            {OUTCOMES.map((o) => (
+              <option key={o} value={o}>
+                {t(`out_${o}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.close(r.id, 'control', outcome))}>
+          {t('closeBtn')}
+        </button>
+      </div>
+      {msg && <p className="paper-error" role="alert">{msg}</p>}
+    </section>
   )
 }

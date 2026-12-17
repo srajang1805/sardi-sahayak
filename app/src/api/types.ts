@@ -7,7 +7,18 @@ export type Urgency = 1 | 2 | 3
 export type Who = 'elder' | 'child' | 'adult' | 'family'
 
 /** Derived, never stored: see rescueStatus() in escalation.ts */
-export type RescueState = 'waiting' | 'claimed' | 'reached' | 'escalated'
+export type RescueState = 'waiting' | 'claimed' | 'closed' | 'escalated'
+
+/** How a rescue ended. Most real nights end in 'blanket': the person stays where they are. */
+export type Outcome = 'blanket' | 'shelter' | 'medical' | 'not-found' | 'declined'
+
+/** Things that happened to a rescue that can't be derived from timestamps. */
+export interface LogEntry {
+  at: number
+  kind: 'report' | 'claimed' | 'assigned' | 'released' | 'closed'
+  by?: string
+  outcome?: Outcome
+}
 
 export interface Landmark {
   id: string
@@ -38,7 +49,21 @@ export interface Rescue {
   tempC: number
   claimedBy?: string
   claimedAt?: number
-  reachedAt?: number
+  closedAt?: number
+  outcome?: Outcome
+  /** Volunteer id, or 'control' when the coordinator closed it. */
+  closedBy?: string
+  /** The reporter's words suggest a medical emergency: 112 comes first. */
+  medical: boolean
+  /** How many separate reports were merged into this rescue. */
+  reports: number
+  /** Escalation restarts from here after a release. */
+  escalateFrom: number
+  /** Volunteers who released it; they are not alerted again. */
+  skipped: string[]
+  /** Alert order frozen when escalation (re)starts, so the timeline never rewrites itself. */
+  plan: string[]
+  log: LogEntry[]
   shelterId?: string
   /** Volunteer ids who have opened this rescue since its last change (gate-board highlight). */
   seenBy: string[]
@@ -50,6 +75,11 @@ export interface Volunteer {
   name: Bilingual
   pickupId: string
   at: LatLng
+  /** Off-duty volunteers are never alerted. */
+  onDuty: boolean
+  /** 'gps' once the phone has shared its position, else the seeded demo position. */
+  atSource: 'gps' | 'demo'
+  accuracyM?: number
 }
 
 export interface Pickup {
@@ -81,10 +111,16 @@ export interface ReportResult {
   shelter?: Shelter
   /** The agent could not find a place in the words. */
   needsPlace?: boolean
+  /** Words suggest a medical emergency: tell the reporter to call 112 first. */
+  medical?: boolean
+  /** This was merged into an existing rescue. */
+  duplicateOf?: string
+  /** The phone's GPS was far from the place they named, so the named place was used. */
+  gpsIgnored?: boolean
 }
 
 export interface DemoState {
-  version: 1
+  version: 4
   rescues: Rescue[]
   pickups: Pickup[]
   shelters: Shelter[]
