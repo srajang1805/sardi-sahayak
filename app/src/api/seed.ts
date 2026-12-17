@@ -1,3 +1,4 @@
+import { riskWindow } from './risk'
 import type { DemoState, Landmark } from './types'
 
 /**
@@ -18,9 +19,11 @@ export const LANDMARKS: Landmark[] = [
 
 export const DEMO_STEP_MS = 30_000
 
+const pick = (r: { feelsC: number; windowMin: number }) => ({ feelsC: r.feelsC, windowMin: r.windowMin })
+
 export function seedState(now = Date.now()): DemoState {
   return {
-    version: 4,
+    version: 5,
     seq: 103,
     stepMs: DEMO_STEP_MS,
     volunteers: [
@@ -54,8 +57,10 @@ export function seedState(now = Date.now()): DemoState {
         people: 2,
         who: 'adult',
         noBlanket: true,
-        urgency: 2,
+        urgency: 3,
         tempC: 4,
+        windKmh: 9,
+        ...pick(riskWindow({ tempC: 4, windKmh: 9, who: 'adult', noBlanket: true, medical: false })),
         seenBy: [],
         medical: false,
         reports: 1,
@@ -80,6 +85,8 @@ export function seedState(now = Date.now()): DemoState {
         noBlanket: false,
         urgency: 2,
         tempC: 5,
+        windKmh: 7,
+        ...pick(riskWindow({ tempC: 5, windKmh: 7, who: 'family', noBlanket: false, medical: false })),
         claimedBy: 'ojas',
         claimedAt: now - 36 * 60_000,
         closedAt: now - 12 * 60_000,

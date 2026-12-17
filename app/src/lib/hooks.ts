@@ -26,25 +26,63 @@ export function useNow(ms = 1000) {
   return now
 }
 
-/** Current temperature in central Delhi from Open-Meteo (free, no key). Falls back to a labelled demo value. */
-export function useTemperature() {
-  const [temp, setTemp] = useState<{ c: number; live: boolean }>({ c: 4, live: false })
+export interface Weather {
+  c: number
+  windKmh: number
+  /** Next sunrise in Delhi, epoch ms. */
+  sunrise: number
+  live: boolean
+  /** The control room switched on the labelled demo cold night. */
+  demo?: boolean
+}
+
+/** Rough Delhi winter sunrise (07:10 IST) for when the forecast can't be fetched. */
+function fallbackSunrise(now = Date.now()) {
+  const d = new Date(now)
+  const ist = new Date(d.getTime() + 5.5 * 3600_000)
+  let t = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 7, 10) - 5.5 * 3600_000
+  if (t <= now) t += 24 * 3600_000
+  return t
+}
+
+const DEMO_WEATHER: Weather = { c: 4, windKmh: 9, sunrise: fallbackSunrise(), live: false }
+let weatherPromise: Promise<Weather> | null = null
+const WEATHER_VIEWER = { kind: 'reporter' } as const
+
+/** One shared request: temperature, wind and sunrise for central Delhi from Open-Meteo (free, no key). */
+function fetchWeather(): Promise<Weather> {
+  weatherPromise ??= fetch(
+    'https://api.open-meteo.com/v1/forecast?latitude=28.63&longitude=77.22&current=temperature_2m,wind_speed_10m&daily=sunrise&timezone=Asia%2FKolkata&forecast_days=2',
+  )
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((j) => {
+      const c = j?.current?.temperature_2m
+      const w = j?.current?.wind_speed_10m
+      if (typeof c !== 'number') throw new Error('no temperature')
+      const now = Date.now()
+      // Sunrise comes back as local IST time without an offset.
+      const rises = ((j?.daily?.sunrise ?? []) as string[]).map((x) => Date.parse(`${x}:00+05:30`)).filter((x) => x > now)
+      return { c: Math.round(c), windKmh: typeof w === 'number' ? Math.round(w) : DEMO_WEATHER.windKmh, sunrise: rises[0] ?? fallbackSunrise(now), live: true }
+    })
+    .catch(() => {
+      weatherPromise = null
+      return DEMO_WEATHER
+    })
+  return weatherPromise
+}
+
+/** Live Delhi weather, or a labelled demo value when offline. */
+export function useWeather(): Weather {
+  const coldNight = useDemo(WEATHER_VIEWER).coldNight
+  const [w, setW] = useState<Weather>(DEMO_WEATHER)
   useEffect(() => {
     let alive = true
-    const ctl = new AbortController()
-    fetch('https://api.open-meteo.com/v1/forecast?latitude=28.63&longitude=77.22&current=temperature_2m', { signal: ctl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((j) => {
-        const c = j?.current?.temperature_2m
-        if (alive && typeof c === 'number') setTemp({ c: Math.round(c), live: true })
-      })
-      .catch(() => {})
+    fetchWeather().then((x) => alive && setW(x))
     return () => {
       alive = false
-      ctl.abort()
     }
   }, [])
-  return temp
+  return coldNight ? { c: 4, windKmh: 12, sunrise: w.sunrise, live: false, demo: true } : w
 }
 
 // ---- Voice: the browser's speech engines stand in for Amazon Transcribe and Polly ----

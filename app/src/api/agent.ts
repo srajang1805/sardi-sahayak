@@ -1,5 +1,5 @@
 import { LANDMARKS } from './seed'
-import type { Bilingual, Landmark, Urgency, Who } from './types'
+import type { Bilingual, Landmark, Who } from './types'
 
 /**
  * Stand-in for the Strands agent on Bedrock. It reads the same fields the real agent's
@@ -62,16 +62,6 @@ export function extract(raw: string): Extracted {
   const medical = has(t, EMERGENCY)
 
   return { landmark, people, who, noBlanket, medical }
-}
-
-export function urgencyOf(e: Extracted, tempC: number): Urgency {
-  if (e.medical) return 3
-  // One point each for a vulnerable person, no blanket, and a night under 5 °C.
-  let score = 0
-  if (e.who === 'elder' || e.who === 'child' || e.who === 'family') score++
-  if (e.noBlanket) score++
-  if (tempC < 5) score++
-  return Math.max(1, score) as Urgency
 }
 
 const WHO_TEXT: Record<Who, Bilingual> = {

@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 import { describe } from '../api/agent'
 import { landmarkById } from '../api'
 import type { LatLng, Pickup, Rescue, RescueState } from '../api/types'
+import { fmtWindow, minutesLeft, riskWindow } from '../api/risk'
 import { useLang } from '../lib/i18n'
-import { useTemperature } from '../lib/hooks'
+import { useWeather } from '../lib/hooks'
 import { distanceKm } from '../api/escalation'
 
 /** Pixel icons drawn on a 12-cell grid; one stroke weight across the app. */
@@ -40,7 +41,7 @@ export function LangToggle() {
 
 export function TopBar({ children, title }: { children?: ReactNode; title?: string }) {
   const { t } = useLang()
-  const temp = useTemperature()
+  const temp = useWeather()
   return (
     <header className="topbar">
       <a className="brand" href="#/">
@@ -48,10 +49,10 @@ export function TopBar({ children, title }: { children?: ReactNode; title?: stri
         <span className="brand-en">SARDI SAHAYAK{title ? ` · ${title}` : ''}</span>
       </a>
       {children}
-      <div className="temp" title={temp.live ? `Open-Meteo · ${t('tempSource')}` : t('tempDemo')}>
+      <div className="temp" title={temp.live ? `Open-Meteo · ${t('tempSource')}` : temp.demo ? t('coldNight') : t('tempDemo')}>
         <PixelIcon name="lamp" size={14} />
         <span className="num">{temp.c}°C</span>
-        <span className="temp-src">{temp.live ? t('tempSource') : t('tempDemo')}</span>
+        <span className="temp-src">{temp.live ? t('tempSource') : temp.demo ? t('coldNight') : t('tempDemo')}</span>
       </div>
       <LangToggle />
     </header>
@@ -156,6 +157,73 @@ export function NavButton({ to, from, label, variant = 'primary' }: { to: LatLng
         <span className="btn-sub">{t('inGoogleMaps')}</span>
       </span>
     </a>
+  )
+}
+
+/**
+ * Time-to-danger meter: twelve pixel cells that drain as the estimated window runs out.
+ * The number drives the order of rescues; the label keeps it honest as an estimate.
+ */
+export function RiskMeter({ r, now, compact }: { r: Pick<Rescue, 'createdAt' | 'windowMin' | 'medical' | 'feelsC'>; now: number; compact?: boolean }) {
+  const { lang, t } = useLang()
+  const weather = useWeather()
+  const left = minutesLeft(r, now)
+  const frac = r.medical || r.windowMin <= 0 ? 0 : Math.max(0, Math.min(1, left / r.windowMin))
+  const level = r.medical || left <= 0 ? 'out' : frac < 0.34 ? 'low' : 'ok'
+  const text = r.medical ? t('dangerNow') : left <= 0 ? t('dangerPassed') : `~${fmtWindow(left, lang)} ${t('dangerIn')}`
+  if (compact) return <span className={`risk-compact risk-${level} num`}>{r.medical ? '112' : left <= 0 ? '!' : fmtWindow(left, lang)}</span>
+  const toSunrise = (weather.sunrise - now) / 60_000
+  return (
+    <div className={`risk risk-${level}`} role="group" aria-label={text}>
+      <div className="risk-head">
+        <span className="risk-text">{text}</span>
+      </div>
+      <div className="risk-cells" aria-hidden="true">
+        {Array.from({ length: 12 }, (_, i) => (
+          <i key={i} className={i < Math.ceil(frac * 12) ? 'on' : ''} />
+        ))}
+      </div>
+      <p className="risk-sub">
+        {t('feelsLike')} <span className="num">{r.feelsC}°C</span>
+        {/* Only at night: in the daytime the next sunrise is tomorrow and the number misleads. */}
+        {toSunrise > 0 && toSunrise < 14 * 60 && (
+          <>
+            {' · '}
+            {t('sunriseIn')} <span className="num">{fmtWindow(toSunrise, lang)}</span>
+          </>
+        )}
+        {' · '}
+        {t('riskNote')}
+      </p>
+    </div>
+  )
+}
+
+/** The working behind the number, for the control room and the pitch. */
+export function RiskBreakdown({ r }: { r: Pick<Rescue, 'tempC' | 'windKmh' | 'who' | 'noBlanket' | 'medical' | 'windowMin'> }) {
+  const { lang, t } = useLang()
+  const k = riskWindow({ tempC: r.tempC, windKmh: r.windKmh, who: r.who, noBlanket: r.noBlanket, medical: r.medical })
+  return (
+    <details className="risk-why">
+      <summary>{t('riskModel')}</summary>
+      <ol>
+        <li>
+          <span className="num">{r.tempC}°C</span>, {t('wind')} <span className="num">{r.windKmh} km/h</span> → {t('feelsLike')} <span className="num">{k.feelsC}°C</span>
+        </li>
+        <li>
+          {t('baseWindow')}: <span className="num">{fmtWindow(k.baseMin, lang)}</span>
+        </li>
+        {k.factors.map((f) => (
+          <li key={f.key}>
+            {t(f.key)} <span className="num">×{f.x}</span>
+          </li>
+        ))}
+        <li className="risk-why-total">
+          {r.medical ? t('medicalNoWindow') : <>{t('windowTotal')}: <span className="num">{fmtWindow(r.windowMin, lang)}</span></>}
+        </li>
+      </ol>
+      <p>{t('riskNote')}</p>
+    </details>
   )
 }
 

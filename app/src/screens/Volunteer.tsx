@@ -3,8 +3,9 @@ import { api, landmarkById } from '../api'
 import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
-import { NavButton, PixelIcon, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
+import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
 import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
+import { minutesLeft } from '../api/risk'
 import { useLang } from '../lib/i18n'
 
 const VOL_KEY = 'sardi-sahayak:volunteer'
@@ -70,7 +71,8 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
 
   const rows: Row[] = state.rescues.map((r) => ({ r, st: rescueStatus(r, state, now) }))
   const mine = rows.find((x) => x.r.claimedBy === id && x.st.state === 'claimed')
-  const open = rows.filter((x) => isOpen(x.st))
+  // Least time left first.
+  const open = rows.filter((x) => isOpen(x.st)).sort((a, b) => minutesLeft(a.r, now) - minutesLeft(b.r, now))
   const done = rows.filter((x) => x.st.state === 'closed' || (x.st.state === 'claimed' && x.r.claimedBy !== id))
   const alertingMe = open.filter((x) => x.st.alerted.some((v) => v.id === id))
   const focus = rows.find((x) => x.r.id === selected) ?? mine ?? alertingMe[0] ?? open[0]
@@ -267,6 +269,7 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
             </span>
           )}
         </div>
+        {st.state !== 'closed' && <RiskMeter r={r} now={now} />}
         <p className="paper-meta num">
           {km.toFixed(1)} {t('km')} · ~{walkMinutes(km)} {t('min')}
         </p>

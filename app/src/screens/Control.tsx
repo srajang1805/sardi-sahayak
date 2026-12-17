@@ -4,8 +4,9 @@ import { CLAIM_TIMEOUT_STEPS, ineligibleReason, rescueStatus, type Status } from
 import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
-import { PixelIcon, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
+import { PixelIcon, RiskBreakdown, RiskMeter, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
+import { minutesLeft } from '../api/risk'
 import { useLang, type StringKey } from '../lib/i18n'
 
 const VIEWER = { kind: 'control' } as const
@@ -52,7 +53,7 @@ export function Control() {
   const order = { escalated: 0, waiting: 1, claimed: 2, closed: 3 } as const
   // Anything needing the coordinator first: escalated, overdue, then the rest.
   const rank = (x: (typeof rows)[number]) => (x.st.overdue ? 0 : order[x.st.state])
-  rows.sort((a, b) => rank(a) - rank(b) || b.r.createdAt - a.r.createdAt)
+  rows.sort((a, b) => rank(a) - rank(b) || (a.st.state === 'closed' ? b.r.createdAt - a.r.createdAt : minutesLeft(a.r, now) - minutesLeft(b.r, now)))
   const focus = rows.find((x) => x.r.id === selected) ?? rows[0]
 
   const mapRescues: MapRescue[] = rows.map(({ r, st }) => ({ id: r.id, urgency: r.urgency, area: r.area, exact: r.exact, accuracyM: r.accuracyM, state: st.state, mine: false, unseen: st.state === 'waiting' && r.seenBy.length === 0 }))
@@ -86,7 +87,10 @@ export function Control() {
                     {r.medical && <span className="tag tag-medical">{t('medicalTag')}</span>} {rescueHeadline(r, lang)}
                     {r.reports > 1 && <span className="pill-sub">{r.reports} {t('reportsN')}</span>}
                   </td>
-                  <td><Urgency level={r.urgency} /></td>
+                  <td>
+                    <Urgency level={r.urgency} />
+                    {st.state !== 'closed' && <RiskMeter r={r} now={now} compact />}
+                  </td>
                   <td>
                     <span className={`pill pill-${st.overdue ? 'escalated' : st.state}`}>{st.overdue ? t('overdue') : t(`st_${st.state}`)}</span>
                     {st.state === 'waiting' && st.alerted.length > 0 && (
@@ -104,6 +108,8 @@ export function Control() {
               <StateBand state={focus.st.state} right={focus.r.id} />
               <div className="paper-body">
                 <h2 className="paper-title">{rescueHeadline(focus.r, lang)}</h2>
+                {focus.st.state !== 'closed' && <RiskMeter r={focus.r} now={now} />}
+                <RiskBreakdown r={focus.r} />
                 <blockquote className="heard"><span>{t('heard')}</span>“{focus.r.transcript}”</blockquote>
                 {focus.r.exact && (
                   <p className="geo-line">
@@ -176,6 +182,10 @@ export function Control() {
                 <option value={DEMO_STEP_MS}>{t('step30')}</option>
                 <option value={REAL_STEP_MS}>{t('step15m')}</option>
               </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={!!state.coldNight} onChange={(e) => api.setColdNight(e.target.checked)} />
+              <span>{t('coldNightLabel')}</span>
             </label>
             <div className="danger-zone">
               {confirming ? (

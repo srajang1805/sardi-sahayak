@@ -40,7 +40,17 @@ export function alertOrder(rescue: Rescue, state: DemoState): Volunteer[] {
 
 /** Critical rescues alert two volunteers at once and move on twice as fast. */
 export const waveSize = (r: Rescue) => (r.urgency === 3 ? 2 : 1)
-export const stepFor = (r: Rescue, state: DemoState) => (r.urgency === 3 ? state.stepMs / 2 : state.stepMs)
+/**
+ * Time between waves. Critical rescues move twice as fast, and when the time-to-danger
+ * window is shorter than the whole alert plan the steps compress so the coordinator still
+ * hears about it before the window closes (never below a minute, or below the demo step).
+ */
+export function stepFor(r: Rescue, state: DemoState) {
+  const base = r.urgency === 3 ? state.stepMs / 2 : state.stepMs
+  const waves = Math.max(1, Math.ceil(r.plan.length / waveSize(r)))
+  const leftAtStart = r.windowMin * 60_000 - (r.escalateFrom - r.createdAt)
+  return Math.max(Math.min(base, 60_000), Math.min(base, leftAtStart / (waves + 1)))
+}
 
 /** Waves come from the frozen plan; who is actually alerted is checked at each turn. */
 export function alertWaves(rescue: Rescue, state: DemoState): Volunteer[][] {

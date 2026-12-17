@@ -47,6 +47,11 @@ export interface Rescue {
   noBlanket: boolean
   urgency: Urgency
   tempC: number
+  windKmh: number
+  /** Wind-chill temperature at report time. */
+  feelsC: number
+  /** Minutes from the report until serious cold risk (see risk.ts); 0 for a medical emergency. */
+  windowMin: number
   claimedBy?: string
   claimedAt?: number
   closedAt?: number
@@ -120,12 +125,14 @@ export interface ReportResult {
 }
 
 export interface DemoState {
-  version: 4
+  version: 5
   rescues: Rescue[]
   pickups: Pickup[]
   shelters: Shelter[]
   volunteers: Volunteer[]
   /** Escalation step: 30 s for the demo, 15 min for real use. */
   stepMs: number
+  /** Demo switch: use a labelled cold night (4 °C, 12 km/h) instead of live weather. */
+  coldNight?: boolean
   seq: number
 }

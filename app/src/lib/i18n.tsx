@@ -5,6 +5,8 @@ const STRINGS = {
   appName: { hi: 'सर्दी सहायक', en: 'Sardi Sahayak' },
   switchTo: { hi: 'English में देखें', en: 'हिंदी में देखें' },
   tempSource: { hi: 'दिल्ली, अभी', en: 'Delhi, now' },
+  coldNight: { hi: 'डेमो ठंडी रात', en: 'Demo cold night' },
+  coldNightLabel: { hi: 'डेमो ठंडी रात (4°C, हवा 12 km/h)', en: 'Demo cold night (4°C, wind 12 km/h)' },
   tempDemo: { hi: 'डेमो तापमान', en: 'demo temperature' },
 
   // reporter
@@ -104,6 +106,23 @@ const STRINGS = {
   alertingYou: { hi: 'आपको खबर दी गई है', en: 'You are being alerted' },
   alsoAlerted: { hi: 'साथ में', en: 'Also alerted' },
   notifTitle: { hi: 'नया बचाव', en: 'New rescue' },
+
+  // time to danger
+  dangerIn: { hi: 'गंभीर ठंड के खतरे तक', en: 'to serious cold risk' },
+  dangerPassed: { hi: 'अनुमानित समय निकल गया: तुरंत पहुँचें', en: 'Estimated window has passed: go now' },
+  dangerNow: { hi: 'अभी: पहले 112', en: 'Now: call 112 first' },
+  riskNote: { hi: 'अनुमान है, चिकित्सा सलाह नहीं', en: 'An estimate, not medical advice' },
+  feelsLike: { hi: 'महसूस', en: 'Feels like' },
+  wind: { hi: 'हवा', en: 'wind' },
+  sunriseIn: { hi: 'सूर्योदय में', en: 'Sunrise in' },
+  riskModel: { hi: 'अनुमान कैसे बना', en: 'How this estimate was made' },
+  baseWindow: { hi: 'तापमान से आधार समय', en: 'Base window from feels-like temperature' },
+  who_elder: { hi: 'बुज़ुर्ग', en: 'Elderly' },
+  who_child: { hi: 'बच्चा', en: 'Child' },
+  who_family: { hi: 'परिवार', en: 'Family' },
+  factor_noBlanket: { hi: 'कंबल नहीं', en: 'No blanket' },
+  medicalNoWindow: { hi: 'चिकित्सा आपात: कोई इंतज़ार नहीं', en: 'Medical emergency: no waiting window' },
+  windowTotal: { hi: 'कुल समय', en: 'Window' },
 
   // control
   ev_report: { hi: 'एक और रिपोर्ट जुड़ी', en: 'Another report merged' },

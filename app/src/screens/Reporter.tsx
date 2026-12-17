@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { rescueStatus } from '../api/escalation'
 import type { Bilingual, ReportResult, Shelter } from '../api/types'
-import { useDemo, useGeolocation, useNow, useSpeechInput, useTemperature, speak } from '../lib/hooks'
+import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak } from '../lib/hooks'
 import { useLang } from '../lib/i18n'
-import { NavButton, PixelIcon, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
+import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
 type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean }
 const MY_KEY = 'sardi-sahayak:my-report'
@@ -12,7 +12,7 @@ const VIEWER = { kind: 'reporter' } as const
 
 export function Reporter() {
   const { lang, t, pick } = useLang()
-  const temp = useTemperature()
+  const temp = useWeather()
   const mic = useSpeechInput(lang)
   const geo = useGeolocation()
   const [mode, setMode] = useState<'report' | 'bed'>('report')
@@ -39,7 +39,7 @@ export function Reporter() {
     setBusy(true)
     if (geo.status === 'idle') geo.start()
     const gps = geo.status === 'denied' || geo.status === 'unavailable' ? null : await geo.current(4000)
-    const res: ReportResult = await api.report(clean, temp.c, mode, gps)
+    const res: ReportResult = await api.report(clean, { tempC: temp.c, windKmh: temp.windKmh }, mode, gps)
     setBusy(false)
     setTurns((x) => [...x, { who: 'sahayak', text: res.reply, medical: res.medical }])
     speak(res.reply[lang], lang)
@@ -219,6 +219,7 @@ function MyRescue({ id }: { id: string }) {
           {st.state === 'closed' && r.outcome && `${t(`out_${r.outcome}`)}${r.outcome === 'shelter' && sh ? ` · ${pick(sh.name)}` : ''}`}
           {st.state === 'escalated' && t('ev_escalated')}
         </p>
+        {st.state !== 'closed' && <RiskMeter r={r} now={now} />}
       </div>
     </section>
   )

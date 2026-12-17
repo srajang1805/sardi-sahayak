@@ -1,4 +1,5 @@
-import { describe, extract, urgencyOf } from './agent'
+import { describe, extract } from './agent'
+import { riskWindow, urgencyFromWindow } from './risk'
 import { activeClaim, alertOrder, distanceKm, nearestShelter } from './escalation'
 import { LANDMARKS, seedState } from './seed'
 import type { DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult, Urgency, Viewer } from './types'
@@ -9,7 +10,7 @@ import type { DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult
  * works across tabs before the AWS backend exists. Phones on different devices need the
  * real backend (set VITE_API_URL).
  */
-const KEY = 'sardi-sahayak:state:v4'
+const KEY = 'sardi-sahayak:state:v5'
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sardi-sahayak') : null
 const listeners = new Set<() => void>()
 
@@ -24,7 +25,7 @@ function load(): DemoState {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const s = JSON.parse(raw) as DemoState
-      if (s.version === 4) return s
+      if (s.version === 5) return s
     }
   } catch {
     /* corrupt or unavailable storage: start from the seed */
@@ -101,7 +102,8 @@ export const mockApi = {
     return { ...s, rescues: s.rescues.map((r) => redact(r, viewer)) }
   },
 
-  async report(text: string, tempC: number, mode: 'report' | 'bed', gps?: GpsFix | null): Promise<ReportResult> {
+  async report(text: string, weather: { tempC: number; windKmh: number }, mode: 'report' | 'bed', gps?: GpsFix | null): Promise<ReportResult> {
+    const { tempC, windKmh } = weather
     await wait(700) // roughly the Transcribe + Bedrock round trip
     const e = extract(text)
     const place = resolvePlace(e.landmark, gps)
@@ -140,7 +142,8 @@ export const mockApi = {
       // Spread landmark-only reports a little so pins don't stack.
       const jitter = () => (Math.random() - 0.5) * 0.004
       const exact = place.exact ? { lat: place.exact.lat, lng: place.exact.lng } : { lat: lm.at.lat + jitter(), lng: lm.at.lng + jitter() }
-      const urgency = urgencyOf(e, tempC)
+      const risk = riskWindow({ tempC, windKmh, who: e.who, noBlanket: e.noBlanket, medical: e.medical })
+      const urgency = urgencyFromWindow(risk.windowMin, e.medical)
 
       const dup = findDuplicate(s, exact, lm.id, !!place.exact, now)
       if (dup) {
@@ -149,6 +152,10 @@ export const mockApi = {
         dup.urgency = Math.max(dup.urgency, urgency) as Urgency
         dup.medical ||= e.medical
         dup.noBlanket ||= e.noBlanket
+        // The window only ever gets shorter: this report's estimate, counted from the first report.
+        const sinceFirst = (now - dup.createdAt) / 60_000
+        dup.windowMin = Math.min(dup.windowMin, Math.round(sinceFirst + risk.windowMin))
+        if (dup.medical) dup.windowMin = 0
         if (place.exact && dup.source !== 'gps') {
           // A GPS report sharpens a landmark-only one.
           dup.exact = exact
@@ -181,6 +188,9 @@ export const mockApi = {
         urgency,
         medical: e.medical,
         tempC,
+        windKmh,
+        feelsC: risk.feelsC,
+        windowMin: risk.windowMin,
         seenBy: [],
         reports: 1,
         skipped: [],
@@ -318,6 +328,14 @@ export const mockApi = {
       const r = s.rescues.find((x) => x.id === rescueId)
       if (!r || r.seenBy.includes(volunteerId)) return
       r.seenBy.push(volunteerId)
+      save(s)
+    })
+  },
+
+  async setColdNight(on: boolean) {
+    return exclusive(() => {
+      const s = load()
+      s.coldNight = on
       save(s)
     })
   },

@@ -116,7 +116,7 @@ p {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 1100; /* above Leaflet's map panes and controls */
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -1526,4 +1526,99 @@ p {
 .ev-closed {
   border-left-color: var(--ink);
   font-weight: 600;
+}
+
+/* ---- Time-to-danger meter ---- */
+.risk {
+  display: grid;
+  gap: 6px;
+  padding: var(--s2) var(--s3);
+  background: var(--ink);
+  color: var(--flame);
+}
+.risk-text {
+  font: 700 17px/1.25 var(--f-ui);
+}
+.risk-cells {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+}
+.risk-cells i {
+  height: 10px;
+  background: var(--ash);
+}
+.risk-ok .risk-cells i.on {
+  background: var(--glow);
+}
+.risk-low .risk-cells i.on {
+  background: var(--ember);
+}
+.risk-low .risk-text,
+.risk-out .risk-text {
+  color: #ff9a7f;
+}
+.risk-out .risk-cells i {
+  background: repeating-linear-gradient(-45deg, var(--ember) 0 3px, #6b2414 3px 6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .risk-low .risk-cells i.on:last-of-type,
+  .risk-out .risk-cells {
+    animation: blink 1s steps(2, jump-none) infinite;
+  }
+}
+.risk-sub {
+  font-size: 12px;
+  color: var(--soft);
+}
+.risk-sub .num {
+  color: var(--paper);
+}
+.risk-compact {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  font-size: 13px;
+  background: var(--ash);
+  color: var(--glow);
+}
+.risk-compact.risk-low,
+.risk-compact.risk-out {
+  background: var(--ember);
+  color: var(--ember-ink);
+}
+.risk-why {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.risk-why summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.risk-why ol {
+  margin: var(--s2) 0;
+  padding-left: var(--s5);
+  display: grid;
+  gap: 2px;
+}
+.risk-why-total {
+  font-weight: 700;
+  color: var(--ink);
+}
+.risk-why p {
+  font-size: 12px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  font-size: 14px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
 }
