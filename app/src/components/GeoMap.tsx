@@ -35,7 +35,16 @@ interface Props {
   onSelect?: (id: string) => void
   label: string
   tall?: boolean
+  /** A pulsing beacon: where the reporter is, or the spot they reported. */
+  beacon?: { at: LatLng; label: string; accuracyM?: number; calm?: boolean }
+  /** The volunteer heading there, as their phone last reported. */
+  helper?: { at: LatLng; label: string }
+  compact?: boolean
 }
+
+// Fixed empty lists: a fresh [] each render would redraw every marker and restart their animations.
+const NONE_S: Shelter[] = []
+const NONE_P: Pickup[] = []
 
 const ll = (p: LatLng): L.LatLngTuple => [p.lat, p.lng]
 const LAMP_SIZE = { 1: 28, 2: 36, 3: 46 } as const
@@ -54,7 +63,16 @@ function lampIcon(r: MapRescue, selected: boolean) {
 const pixelIcon = (cls: string, title: string) =>
   L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="${cls}" title="${title.replace(/"/g, '&quot;')}"></div>` })
 
-export function GeoMap({ rescues, shelters = [], pickups = [], me, route, selectedId, onSelect, label, tall }: Props) {
+/** Rings that keep going out from the spot until someone is on the way; then one slow ring. */
+const beaconIcon = (label: string, calm: boolean) =>
+  L.divIcon({
+    className: '',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    html: `<div class="geo-beacon${calm ? ' calm' : ''}" title="${label.replace(/"/g, '&quot;')}"><i class="pulse"></i><i class="pulse"></i><i class="pulse"></i><i class="pin"></i></div>`,
+  })
+
+export function GeoMap({ rescues, shelters = NONE_S, pickups = NONE_P, me, route, selectedId, onSelect, label, tall, beacon, helper, compact }: Props) {
   const { lang, t } = useLang()
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
@@ -118,6 +136,15 @@ export function GeoMap({ rescues, shelters = [], pickups = [], me, route, select
       L.marker(ll(me), { icon: pixelIcon('geo-me', t('you')), keyboard: false, title: t('you'), zIndexOffset: 500 }).addTo(g)
       pts.push(ll(me))
     }
+    if (beacon) {
+      if (beacon.accuracyM) L.circle(ll(beacon.at), { radius: beacon.accuracyM, className: 'geo-accuracy', interactive: false }).addTo(g)
+      L.marker(ll(beacon.at), { icon: beaconIcon(beacon.label, !!beacon.calm), keyboard: false, title: beacon.label, alt: beacon.label, zIndexOffset: 800 }).addTo(g)
+      pts.push(ll(beacon.at))
+    }
+    if (helper) {
+      L.marker(ll(helper.at), { icon: pixelIcon('geo-helper', helper.label), keyboard: false, title: helper.label, zIndexOffset: 700 }).addTo(g)
+      pts.push(ll(helper.at))
+    }
     if (route && route.length > 1) {
       L.polyline(route.map(ll), { className: 'geo-route', weight: 4, dashArray: '8 6', interactive: false }).addTo(g)
     }
@@ -148,7 +175,7 @@ export function GeoMap({ rescues, shelters = [], pickups = [], me, route, select
       if (pts.length === 1) m.setView(pts[0], 15)
       else m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 })
     }
-  }, [rescues, shelters, pickups, me, route, selectedId, lang, t])
+  }, [rescues, shelters, pickups, me, route, selectedId, lang, t, beacon, helper])
 
   // Bring the selected rescue (and the route, once claimed) into view.
   const sel = rescues.find((r) => r.id === selectedId)
@@ -162,7 +189,7 @@ export function GeoMap({ rescues, shelters = [], pickups = [], me, route, select
   }, [selKey])
 
   return (
-    <div className={`map geo${tall ? ' geo-tall' : ''}`}>
+    <div className={`map geo${tall ? ' geo-tall' : ''}${compact ? ' geo-compact' : ''}`}>
       <div ref={el} className="geo-canvas" role="region" aria-label={label} />
     </div>
   )

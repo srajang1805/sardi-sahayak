@@ -2444,3 +2444,82 @@ body::after {
 .kohra-map {
   z-index: 900; /* over Leaflet's tiles and markers, under its zoom buttons */
 }
+
+/* ---- Reporter: the spot on a map, with a beacon until help is on the way ---- */
+.rep-map {
+  margin: var(--s2) var(--s4);
+  border: 4px solid var(--ash);
+  isolation: isolate; /* keep Leaflet's layers under the sticky speak bar */
+}
+.rep-map-in {
+  margin: 0;
+  border: 0;
+  border-bottom: 4px solid var(--ash);
+}
+.geo-compact .geo-canvas {
+  height: 180px;
+  min-height: 0;
+}
+.geo-compact {
+  border-bottom: 0;
+}
+.geo-beacon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+}
+.geo-beacon .pin {
+  position: absolute;
+  inset: 6px;
+  background: var(--glow);
+  box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--flame);
+}
+/* Square pixel rings going out, like a lamp signalling: constant motion, so linear. */
+.geo-beacon .pulse {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--glow);
+  opacity: 0;
+  animation: beacon 2.4s linear infinite;
+}
+.geo-beacon .pulse:nth-child(2) {
+  animation-delay: 0.8s;
+}
+.geo-beacon .pulse:nth-child(3) {
+  animation-delay: 1.6s;
+}
+@keyframes beacon {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+/* Someone is coming (or it is done): one slow, quiet ring. */
+.geo-beacon.calm .pulse {
+  animation-duration: 3.6s;
+  border-color: var(--flame);
+}
+.geo-beacon.calm .pulse:nth-child(n + 2) {
+  display: none;
+}
+.geo-helper {
+  width: 16px;
+  height: 16px;
+  background: var(--flame);
+  box-shadow: inset 0 0 0 4px var(--roast);
+  outline: 2px solid var(--night);
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo-beacon .pulse {
+    animation: none;
+    opacity: 0.5;
+    transform: scale(2);
+  }
+  .geo-beacon .pulse:nth-child(n + 2) {
+    display: none;
+  }
+}

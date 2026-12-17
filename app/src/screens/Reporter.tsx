@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
-import { rescueStatus } from '../api/escalation'
-import type { Bilingual, ReportResult, Shelter } from '../api/types'
+import { distanceKm, rescueStatus, walkMinutes } from '../api/escalation'
+import { GeoMap } from '../components/GeoMap'
+import type { Bilingual, DemoState, ReportResult, Rescue, Shelter } from '../api/types'
 import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak } from '../lib/hooks'
 import { useLang } from '../lib/i18n'
 import { Breath, Skyline } from '../components/Winter'
@@ -10,6 +11,7 @@ import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHea
 type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean }
 const MY_KEY = 'sardi-sahayak:my-report'
 const VIEWER = { kind: 'reporter' } as const
+const NO_RESCUES: never[] = []
 
 export function Reporter() {
   const { lang, t, pick } = useLang()
@@ -77,6 +79,10 @@ export function Reporter() {
     setTurns([])
   }
 
+  // Stable objects, so the map keeps its marker (and the pulse keeps going) between renders.
+  const fix = geo.status === 'ok' ? geo.fix : null
+  const hereBeacon = useMemo(() => (fix ? { at: { lat: fix.lat, lng: fix.lng }, label: t('youAreHere'), accuracyM: fix.accuracyM } : undefined), [fix?.lat, fix?.lng, fix?.accuracyM, t]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const micLabel = busy ? t('thinking') : mic.listening ? t('listening') : t('holdToSpeak')
   const errorText = mic.error === 'unsupported' ? t('noMic') : mic.error === 'denied' ? t('micDenied') : mic.error === 'nothing' ? t('heardNothing') : null
 
@@ -93,6 +99,12 @@ export function Reporter() {
       </div>
 
       <main className="talk" aria-live="polite">
+        {/* As soon as the phone has a fix, show it: the reporter sees where help will come. */}
+        {!myId && hereBeacon && (
+          <div className="rep-map">
+            <GeoMap compact rescues={NO_RESCUES} label={t('youAreHere')} beacon={hereBeacon} />
+          </div>
+        )}
         {turns.length === 0 && !myId && (
           <div className="talk-empty">
             <p className="talk-prompt">{t(mode === 'report' ? 'promptReport' : 'promptBed')}</p>
@@ -100,7 +112,7 @@ export function Reporter() {
             <p className="talk-privacy">{t('privacy')}</p>
           </div>
         )}
-        {turns.length === 0 && !myId && <Skyline className="sky-talk" />}
+        {turns.length === 0 && !myId && !geo.fix && <Skyline className="sky-talk" />}
         {turns.map((turn, i) =>
           turn.who === 'you' ? (
             <div key={i} className="bubble bubble-you">
@@ -203,22 +215,45 @@ export function Reporter() {
 }
 
 function MyRescue({ id }: { id: string }) {
-  const { lang, t, pick } = useLang()
   const state = useDemo(VIEWER)
   const now = useNow()
   const r = state.rescues.find((x) => x.id === id)
-  if (!r) return null
+  return r ? <MyRescueCard r={r} state={state} now={now} /> : null
+}
+
+function MyRescueCard({ r, state, now }: { r: Rescue; state: DemoState; now: number }) {
+  const { lang, t, pick } = useLang()
   const st = rescueStatus(r, state, now)
   const claimer = state.volunteers.find((v) => v.id === r.claimedBy)
   const sh = state.shelters.find((s) => s.id === r.shelterId)
+  const spot = r.exact ?? r.area
+  // Once someone has taken it: their phone's position, and how far they still have to walk.
+  const coming = st.state === 'claimed' && claimer ? claimer : null
+  const km = coming ? distanceKm(coming.at, spot) : 0
+  const calm = st.state !== 'waiting' && st.state !== 'escalated'
+  const helperName = coming ? `${pick(coming.name)} · ${t('onTheWay')}` : ''
+  const beacon = useMemo(() => ({ at: spot, label: t('reportedSpot'), accuracyM: r.accuracyM, calm }), [spot.lat, spot.lng, r.accuracyM, calm, t]) // eslint-disable-line react-hooks/exhaustive-deps
+  const helper = useMemo(() => (coming ? { at: coming.at, label: helperName } : undefined), [coming?.at.lat, coming?.at.lng, helperName]) // eslint-disable-line react-hooks/exhaustive-deps
+  const route = useMemo(() => (helper ? [helper.at, spot] : undefined), [helper]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="paper my-rescue" aria-label={t('yourRescue')}>
+      <div className="rep-map rep-map-in">
+        <GeoMap
+          key={coming?.id ?? 'none'}
+          compact
+          rescues={NO_RESCUES}
+          label={t('spotMap')}
+          beacon={beacon}
+          helper={helper}
+          route={route}
+        />
+      </div>
       <StateBand state={st.state} right={st.state === 'waiting' ? fmtClock(st.msLeft) : r.id} />
       <div className="paper-body">
         <h2 className="paper-title">{rescueHeadline(r, lang)}</h2>
         <p className="paper-meta">
           {st.state === 'waiting' && st.alerted.length > 0 && `${st.alerted.map((v) => pick(v.name)).join(', ')} · ${t('alerted')}`}
-          {st.state === 'claimed' && claimer && `${pick(claimer.name)} ${t('ev_claimed')}`}
+          {st.state === 'claimed' && claimer && `${pick(claimer.name)} ${t('ev_claimed')} · ${km.toFixed(1)} ${t('km')} · ~${walkMinutes(km)} ${t('min')} ${t('walkAway')}`}
           {st.state === 'closed' && r.outcome && `${t(`out_${r.outcome}`)}${r.outcome === 'shelter' && sh ? ` · ${pick(sh.name)}` : ''}`}
           {st.state === 'escalated' && t('ev_escalated')}
         </p>
