@@ -320,116 +320,6 @@
   }
 }
 
-/* Try it: the real parser on cotton */
-.rz-try {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 48px;
-  align-items: start;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px 24px 56px;
-}
-.rz-try h2 {
-  margin: 0 0 12px;
-  font: 400 2rem/1.2 var(--f-paper);
-  color: var(--rz-indigo);
-}
-.rz-try-label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-.rz-try-input {
-  width: 100%;
-  padding: 12px 14px;
-  font: 400 1.05rem/1.5 var(--f-ui);
-  color: var(--rz-ink);
-  background: #fbf5ea;
-  border: 2px solid var(--rz-indigo);
-  border-radius: 4px;
-  resize: vertical;
-}
-.rz-try-input:focus-visible {
-  outline: 3px solid var(--rz-turmeric);
-  outline-offset: 2px;
-}
-.rz-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0;
-}
-.rz-chip {
-  min-height: 40px;
-  padding: 6px 12px;
-  font: 500 0.9rem/1.3 var(--f-ui);
-  text-align: left;
-  color: var(--rz-indigo);
-  background: transparent;
-  border: 1.5px dashed var(--rz-indigo-2);
-  border-radius: 4px;
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
-}
-.rz-chip:active {
-  transform: scale(0.97);
-}
-.rz-chip.on {
-  background: var(--rz-indigo);
-  color: #fff7ea;
-  border-style: solid;
-}
-@media (hover: hover) and (pointer: fine) {
-  .rz-chip:not(.on):hover {
-    background: var(--rz-cotton-2);
-  }
-}
-.rz-try-hint {
-  margin: 0;
-  color: var(--rz-soft);
-  font-size: 0.9rem;
-}
-.rz-heard h3 {
-  margin: 0 0 12px;
-  font: 400 1.35rem/1.3 var(--f-paper);
-  color: var(--rz-indigo);
-}
-.rz-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 20px;
-  margin: 0 0 16px;
-}
-.rz-facts dt {
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rz-soft);
-}
-.rz-facts dd {
-  margin: 2px 0 0;
-  font-weight: 600;
-}
-.rz-u3 {
-  color: var(--rz-madder);
-}
-.rz-112 {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  font-weight: 700;
-  color: #fff7ea;
-  background: var(--rz-madder);
-  border-radius: 4px;
-}
-@media (max-width: 860px) {
-  .rz-try {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-}
-
 /* ---- Product story: tour, quilt of features, AWS, design choices, team ---- */
 .rz section h2 {
   text-wrap: balance;
@@ -442,6 +332,7 @@
   padding: 72px 24px 24px;
 }
 .rz-story h2,
+.rz-try h2,
 .rz-feat h2,
 .rz-design h2,
 .rz-team h2,
@@ -761,248 +652,788 @@
   }
 }
 
-/* Features: one quilt, patches sewn edge to edge */
-.rz-quilt {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-  border: 3px solid var(--rz-indigo);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--rz-indigo);
-  gap: 3px;
-}
-.rz-patch {
-  position: relative;
-  padding: 26px 24px 28px;
-  outline: 1.5px dashed currentColor;
-  outline-offset: -9px;
-}
-.rz-patch.span-2 {
-  grid-column: span 2;
-}
-.rz-patch.span-3 {
-  grid-column: span 3;
-}
-.rz-patch.span-4 {
-  grid-column: span 4;
-}
-.rz-patch.span-6 {
-  grid-column: span 6;
-}
-.rz-patch h3 {
-  margin: 12px 0 6px;
-  font: 400 1.35rem/1.3 var(--f-paper);
-}
-.rz-patch p {
-  margin: 0;
-  max-width: 44em;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-.rz-patch.tone-indigo {
-  background: var(--rz-indigo-2);
-  color: #fff7ea;
-}
-.rz-patch.tone-indigo p {
-  color: #e6e0f0;
-}
-.rz-patch.tone-cotton {
-  background: #fbf5ea;
-  color: var(--rz-indigo);
-}
-.rz-patch.tone-cotton p {
-  color: var(--rz-soft);
-}
-.rz-patch.tone-madder {
-  background: var(--rz-madder);
-  color: #fff7ea;
-}
-.rz-patch.tone-madder p {
-  color: #fbe3dc;
-}
-.rz-patch.tone-turmeric {
-  background: var(--rz-turmeric);
-  color: var(--rz-ink);
-}
-.rz-patch.tone-turmeric p {
-  color: #3d2e14;
-}
-.rz-patch .picon {
-  display: block;
-}
-.rz-patch.span-4 h3 {
-  font-size: 1.7rem;
-}
-.rz-patch.span-4 p {
-  font-size: 1.05rem;
-}
-
-/* AWS: an indigo panel, like the hero scene */
-.rz-aws {
+/* ---- Try it: a sentence on cotton turns into a volunteer's alert, on a night band ---- */
+.rz-try {
   margin-top: 72px;
   background: var(--rz-indigo);
   color: #fff7ea;
   border-block: 3px solid var(--rz-madder);
 }
-.rz-aws-in {
+.rz-try-in {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   gap: 56px;
+  align-items: center;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 64px 24px;
+  padding: 80px 24px;
+}
+.rz-try h2 {
+  color: #fff7ea;
+}
+.rz-try-lede {
+  margin: 0 0 28px;
+  max-width: 34em;
+  color: #d9def0;
+}
+.rz-try-label {
+  display: block;
+  margin-bottom: 8px;
+  font: 700 0.85rem/1.3 var(--f-ui);
+  color: var(--rz-turmeric);
+}
+.rz-try-input {
+  display: block;
+  width: 100%;
+  padding: 18px 20px;
+  font: 400 1.3rem/1.5 var(--f-paper);
+  color: var(--rz-ink);
+  caret-color: var(--rz-madder);
+  background: #fbf5ea;
+  border: 0;
+  border-radius: 4px;
+  outline: 1.5px dashed rgb(31 45 92 / 0.3);
+  outline-offset: -8px;
+  box-shadow: 0 22px 44px -26px rgb(0 0 0 / 0.75);
+  resize: vertical;
+}
+.rz-try-input:focus-visible {
+  outline: 3px solid var(--rz-turmeric);
+  outline-offset: 3px;
+}
+.rz-try-input::selection {
+  background: var(--rz-turmeric);
+}
+.rz-try-or {
+  margin: 20px 0 8px;
+  font-size: 0.9rem;
+  color: #c9cfe6;
+}
+.rz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 500 0.92rem/1.3 var(--f-ui);
+  text-align: left;
+  color: #fff7ea;
+  background: transparent;
+  border: 1.5px dashed rgb(255 247 234 / 0.45);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease;
+}
+.rz-chip:active {
+  transform: scale(0.97);
+}
+.rz-chip:focus-visible {
+  outline: 3px solid var(--rz-turmeric);
+  outline-offset: 2px;
+}
+.rz-chip.on {
+  color: var(--rz-ink);
+  background: var(--rz-turmeric);
+  border: 1.5px solid var(--rz-turmeric);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rz-chip:not(.on):hover {
+    background: rgb(255 247 234 / 0.08);
+    border-color: rgb(255 247 234 / 0.8);
+  }
+}
+.rz-try-hint {
+  margin: 18px 0 0;
+  font-size: 0.88rem;
+  color: #b9c0dc;
+}
+
+/* The alert, as the volunteer's phone shows it */
+.rz-alert {
+  overflow: hidden;
+  background: #fbf5ea;
+  color: var(--rz-ink);
+  border-radius: 14px;
+  box-shadow: 0 34px 70px -34px rgb(0 0 0 / 0.85);
+}
+.rz-alert-band {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 20px;
+  font: 700 0.9rem/1.3 var(--f-ui);
+  color: #fff7ea;
+  background: var(--rz-madder);
+}
+.rz-alert-band span + span {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.rz-alert-body {
+  padding: 22px 24px 24px;
+  animation: rz-stamp 420ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* A fresh print: what Sahayak understood changed, so the alert is pressed again */
+@keyframes rz-stamp {
+  from {
+    opacity: 0.35;
+    transform: scale(1.012);
+    filter: blur(2px);
+  }
+}
+.rz-alert h3 {
+  margin: 0 0 14px;
+  font: 400 clamp(1.5rem, 2.4vw, 1.95rem) / 1.25 var(--f-paper);
+  color: var(--rz-indigo);
+  text-wrap: balance;
+}
+.rz-alert-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-alert-facts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.rz-alert-facts .picon {
+  flex: none;
+  color: var(--rz-indigo);
+}
+.rz-alert-facts .is-missing,
+.rz-alert-facts .is-missing .picon,
+.rz-alert-facts .rz-u3,
+.rz-alert-facts .rz-u3 .picon {
+  color: var(--rz-madder);
+}
+.rz-alert .rz-risk {
+  margin-top: 18px;
+  padding: 16px 18px;
+  color: #fff7ea;
+  background: var(--rz-ink);
+  border-radius: 6px;
+}
+.rz-alert .rz-risk b {
+  display: inline;
+  margin: 0 8px 0 0;
+  font: 700 1.9rem/1.1 var(--f-ui);
+}
+.rz-alert .rz-risk > span {
+  color: #e8dcc6;
+}
+.rz-alert .rz-cells {
+  margin: 12px 0 10px;
+}
+.rz-alert .rz-cells i {
+  border-color: rgb(255 247 234 / 0.28);
+}
+.rz-alert .rz-cells i.left {
+  background: var(--rz-turmeric);
+  border-color: var(--rz-turmeric);
+}
+.rz-alert .rz-risk small {
+  margin: 0;
+  color: #cdbfa6;
+  font-size: 0.8rem;
+}
+.rz-112 {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  font-weight: 700;
+  color: #fff7ea;
+  background: var(--rz-madder);
+  border-radius: 4px;
+}
+
+/* ---- What runs underneath: a quilt of four working pieces ---- */
+.rz-quilt {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--rz-indigo);
+  border: 3px solid var(--rz-indigo);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.rz-patch {
+  padding: 30px 30px 32px;
+  outline: 1.5px dashed currentColor;
+  outline-offset: -9px;
+}
+.rz-patch.span-7 {
+  grid-column: span 7;
+}
+.rz-patch.span-5 {
+  grid-column: span 5;
+}
+.rz-patch h3 {
+  margin: 0 0 14px;
+  font: 400 1.5rem/1.3 var(--f-paper);
+}
+.rz-patch p {
+  margin: 14px 0 0;
+  max-width: 40em;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.rz-patch ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-patch.tone-indigo {
+  color: #fff7ea;
+  background: var(--rz-indigo-2);
+}
+.rz-patch.tone-indigo p {
+  color: #dfe3f3;
+}
+.rz-patch.tone-madder {
+  color: #fff7ea;
+  background: var(--rz-madder);
+}
+.rz-patch.tone-madder p {
+  color: #fbe3dc;
+}
+.rz-patch.tone-turmeric {
+  color: var(--rz-ink);
+  background: var(--rz-turmeric);
+}
+.rz-patch.tone-turmeric p {
+  color: #3d2e14;
+}
+.rz-patch.tone-cotton {
+  color: var(--rz-indigo);
+  background: #fbf5ea;
+}
+.rz-patch.tone-cotton p {
+  color: var(--rz-soft);
+}
+
+/* Misspelled as said, crossed out, then the place Sahayak found */
+.rz-spell li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px dashed rgb(255 247 234 / 0.28);
+}
+.rz-spell s {
+  font: 500 1.05rem/1.3 var(--f-ui);
+  color: #c9cfe6;
+  text-decoration-color: var(--rz-turmeric);
+  text-decoration-thickness: 2px;
+}
+.rz-spell-arrow {
+  color: var(--rz-turmeric);
+  transform: scaleX(-1);
+}
+.rz-spell b {
+  font: 400 1.35rem/1.3 var(--f-paper);
+  color: #fff7ea;
+}
+
+/* The same night, three people: the window shrinks */
+.rz-bars li {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) 6.5em;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 0.95rem;
+}
+.rz-bars i {
+  display: block;
+  height: 14px;
+  background: #fff7ea;
+  border-radius: 2px;
+}
+.rz-bars b {
+  font-size: 0.95rem;
+  text-align: end;
+}
+
+/* Two volunteers, one rescue */
+.rz-claims {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.rz-claim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  color: var(--rz-ink);
+  background: #fbf5ea;
+  border-radius: 6px;
+}
+.rz-claim b {
+  font: 400 1.2rem/1.2 var(--f-paper);
+  color: var(--rz-indigo);
+}
+.rz-claim.is-mine {
+  outline: 2px solid var(--rz-indigo);
+  outline-offset: -2px;
+}
+.rz-claim:not(.is-mine) span {
+  font-weight: 600;
+  color: var(--rz-madder);
+}
+.rz-claim-stamp {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-weight: 700;
+  color: var(--rz-madder);
+  border: 3px double var(--rz-madder);
+  transform: rotate(-6deg);
+}
+.rz-claim .picon {
+  flex: none;
+  color: var(--rz-madder);
+}
+
+/* Shelters with space tonight (simulated counts) */
+.rz-sim {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  font: 700 0.72rem/1.4 var(--f-ui);
+  letter-spacing: 0.04em;
+  color: var(--rz-madder);
+  vertical-align: middle;
+  border: 1.5px solid var(--rz-madder);
+  border-radius: 3px;
+}
+.rz-beds {
+  margin-top: 16px !important;
+}
+.rz-beds li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 30%) 5.5em;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--rz-line);
+}
+.rz-beds span {
+  color: var(--rz-ink);
+}
+.rz-beds li > i {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  background: var(--rz-cotton-2);
+  border-radius: 2px;
+}
+.rz-beds li > i > i {
+  display: block;
+  height: 100%;
+  background: var(--rz-indigo);
+}
+.rz-beds b {
+  font-size: 0.92rem;
+  text-align: end;
+}
+
+/* ---- AWS: the path one report takes, drawn as stitched wires ---- */
+.rz-aws {
+  margin-top: 88px;
+  color: #fff7ea;
+  background: var(--rz-indigo);
+  border-block: 3px solid var(--rz-madder);
+}
+.rz-aws-in {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 80px 24px;
 }
 .rz-aws h2 {
   color: #fff7ea;
 }
 .rz-aws-copy p {
-  margin: 0 0 28px;
-  color: #dcd8ea;
-}
-.rz-flow {
-  display: grid;
-  gap: 0;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  max-width: 30em;
+  color: #d9def0;
 }
-.rz-flow li {
+.rz-arch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.66fr);
+  column-gap: 40px;
+}
+.rz-amp-row {
+  display: contents;
+}
+.rz-node {
   position: relative;
-  padding: 12px 16px;
-  font-weight: 700;
+  padding: 14px 18px;
   color: var(--rz-ink);
+  background: #fbf5ea;
+  border-radius: 6px;
+  outline: 1.5px dashed rgb(31 45 92 / 0.28);
+  outline-offset: -6px;
+  box-shadow: 0 16px 32px -22px rgb(0 0 0 / 0.7);
+}
+.rz-node b {
+  display: block;
+  font: 700 1rem/1.3 var(--f-ui);
+  color: var(--rz-indigo);
+}
+.rz-node span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--rz-soft);
+}
+.rz-node.is-phone {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: center;
+  width: min(100%, 300px);
+  text-align: center;
+}
+.rz-arch > .rz-wire:nth-of-type(1) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.rz-node.is-amplify {
+  grid-column: 1;
+  grid-row: 3;
   background: var(--rz-turmeric);
-  border-radius: 4px;
-  outline: 1.5px dashed rgb(42 33 24 / 0.5);
-  outline-offset: -5px;
+  outline-color: rgb(42 33 24 / 0.35);
 }
-/* The stitch that joins one stop to the next */
-.rz-flow li + li {
-  margin-top: 28px;
+.rz-node.is-amplify b {
+  color: var(--rz-ink);
 }
-.rz-flow li + li::before {
+.rz-node.is-amplify span {
+  color: #3d2e14;
+}
+.rz-node.is-logs {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: center;
+  color: #fff7ea;
+  background: transparent;
+  outline-color: rgb(255 247 234 / 0.5);
+  box-shadow: none;
+}
+.rz-node.is-logs b {
+  color: #fff7ea;
+}
+.rz-node.is-logs span {
+  color: #c9cfe6;
+}
+/* The side stitch from Amplify to its logs */
+.rz-node.is-logs::before {
   content: '';
   position: absolute;
-  left: 28px;
-  top: -28px;
-  height: 28px;
-  border-left: 3px dashed var(--rz-turmeric);
+  top: 50%;
+  right: 100%;
+  width: 40px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, rgb(255 247 234 / 0.6) 0 8px, transparent 8px 14px);
 }
-.rz-flow li:nth-child(2) {
-  margin-left: 24px;
+.rz-arch > .rz-wire:nth-of-type(2) {
+  grid-column: 1;
+  grid-row: 4;
 }
-.rz-flow li:nth-child(3) {
-  margin-left: 48px;
-  background: #fbf5ea;
+.rz-wire {
+  display: block;
+  justify-self: center;
+  width: 3px;
+  height: 40px;
+  background: repeating-linear-gradient(180deg, var(--rz-turmeric) 0 8px, transparent 8px 14px);
 }
-.rz-aws-list {
-  display: grid;
-  gap: 0;
-  margin: 0;
+/* When the drawing comes into view, the stitches run downward a few times: the report moving */
+.rz-arch.is-flowing .rz-wire {
+  animation: rz-flow 800ms linear 6;
 }
-.rz-aws-list > div {
-  display: grid;
-  grid-template-columns: minmax(0, 12em) minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 0;
-  border-top: 1.5px dashed rgb(255 247 234 / 0.3);
+@keyframes rz-flow {
+  to {
+    background-position: 0 14px;
+  }
 }
-.rz-aws-list > div:first-child {
-  border-top: 0;
-  padding-top: 0;
+.rz-iam {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 5;
+  padding: 30px 16px 16px;
+  border: 2px dashed rgb(255 247 234 / 0.5);
+  border-radius: 10px;
 }
-.rz-aws-list dt {
-  font-weight: 700;
+.rz-iam-label {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  padding: 0 10px;
+  font: 700 0.85rem/1.5 var(--f-ui);
   color: var(--rz-turmeric);
+  background: var(--rz-indigo);
 }
-.rz-aws-list dd {
-  margin: 0;
-  color: #e6e2f0;
-  font-size: 0.95rem;
-  line-height: 1.55;
+.rz-fan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
-/* Design choices: plain reading, two columns */
+/* ---- Why it works this way: each choice beside the piece of the app it shaped ---- */
 .rz-design-cols {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 36px 56px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
   margin-top: 28px;
 }
 .rz-why h3 {
-  margin: 0 0 8px;
-  padding-bottom: 8px;
-  font: 400 1.35rem/1.3 var(--f-paper);
+  margin: 0 0 6px;
+  font: 400 1.3rem/1.3 var(--f-paper);
   color: var(--rz-indigo);
-  border-bottom: 2px dashed var(--rz-line);
 }
 .rz-why p {
   margin: 0;
-  max-width: 38em;
+  font-size: 0.95rem;
   color: var(--rz-soft);
 }
-
-/* Team */
-.rz-team {
-  padding-bottom: 56px;
+.rz-why-show {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 160px;
+  margin-bottom: 18px;
+  padding: 16px;
+  color: #fff7ea;
+  background: var(--rz-indigo);
+  border-radius: 6px;
+  outline: 1.5px dashed rgb(255 247 234 / 0.3);
+  outline-offset: -7px;
 }
-.rz-team > p {
-  margin: 0 0 20px;
-  color: var(--rz-soft);
+.rz-why-show.is-cotton {
+  color: var(--rz-ink);
+  background: #fbf5ea;
+  outline-color: var(--rz-line);
+  box-shadow: inset 0 0 0 2px var(--rz-line);
 }
-.rz-team ul {
+.rz-why-show.is-cotton .rz-swatches i {
+  outline-color: rgb(42 33 24 / 0.2);
+}
+.rz-why-show > b {
+  font-size: 0.95rem;
+}
+.rz-mic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: var(--rz-ink);
+  background: var(--rz-turmeric);
+  border-radius: 4px;
+}
+.rz-vsteps {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  justify-content: center;
+  gap: 8px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.rz-team li {
+.rz-vsteps li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 6px;
+  font: 600 0.85rem/1.3 var(--f-ui);
+  color: #c9cfe6;
+}
+.rz-vsteps span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 0.78rem;
+  border: 2px solid currentColor;
+}
+.rz-vsteps .is-on {
+  color: #fff7ea;
+}
+.rz-vsteps .is-on span {
+  color: var(--rz-ink);
+  background: #fff7ea;
+  border-color: #fff7ea;
+}
+.rz-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  padding: 10px 16px;
-  background: #fbf5ea;
-  border: 2px solid var(--rz-line);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-swatches li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font: 600 0.8rem/1.3 var(--f-ui);
+}
+.rz-swatches i {
+  display: block;
+  width: 100%;
+  height: 60px;
   border-radius: 4px;
+  outline: 1.5px solid rgb(255 247 234 / 0.4);
 }
-.rz-team li b {
-  font: 400 1.2rem/1.2 var(--f-paper);
-  color: var(--rz-indigo);
+.rz-privacy {
+  width: 100%;
+  margin: 0;
 }
-.rz-team li span {
-  font-size: 0.8rem;
+.rz-privacy div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 0.85rem;
+  border-bottom: 1px dashed rgb(255 247 234 / 0.3);
+}
+.rz-privacy dt {
+  color: #c9cfe6;
+}
+.rz-privacy dd {
+  margin: 0;
   font-weight: 700;
-  color: var(--rz-madder);
+  text-align: end;
+  color: var(--rz-turmeric);
 }
 
+/* ---- Team: a maker's label sewn on the quilt ---- */
+.rz-team {
+  padding-bottom: 48px;
+}
+.rz-label {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 36px;
+  text-align: center;
+  background: #fbf5ea;
+  border: 3px double var(--rz-madder);
+  border-radius: 4px;
+  outline: 1.5px dashed var(--rz-line);
+  outline-offset: -12px;
+  box-shadow: 0 22px 44px -30px rgb(42 33 24 / 0.55);
+}
+.rz-label ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-label li {
+  font: 400 1.3rem/1.4 var(--f-paper);
+  color: var(--rz-indigo);
+}
+.rz-label li span {
+  margin-left: 6px;
+  font: 700 0.72rem/1 var(--f-ui);
+  color: var(--rz-madder);
+  vertical-align: middle;
+}
+.rz-label p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--rz-soft);
+}
+
+@media (max-width: 1024px) {
+  .rz-design-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 860px) {
+  .rz-try-in,
+  .rz-aws-in {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding-block: 64px;
+  }
   .rz-quilt {
     grid-template-columns: 1fr;
   }
-  .rz-patch.span-2,
-  .rz-patch.span-3,
-  .rz-patch.span-4,
-  .rz-patch.span-6 {
+  .rz-patch.span-7,
+  .rz-patch.span-5 {
     grid-column: auto;
   }
-  .rz-aws-in,
-  .rz-design-cols {
-    grid-template-columns: 1fr;
-    gap: 32px;
+  .rz-patch {
+    padding: 26px 22px 28px;
   }
-  .rz-aws-list > div {
+  .rz-arch {
     grid-template-columns: 1fr;
-    gap: 4px;
+  }
+  .rz-arch .rz-node.is-phone,
+  .rz-arch .rz-node.is-amplify,
+  .rz-arch .rz-node.is-logs,
+  .rz-arch > .rz-wire:nth-of-type(n),
+  .rz-arch .rz-iam {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .rz-node.is-logs {
+    margin-top: 12px;
+  }
+  .rz-node.is-logs::before {
+    display: none;
+  }
+  .rz-fan {
+    grid-template-columns: 1fr;
   }
   .rz-feat,
   .rz-design,
   .rz-team {
     padding-top: 56px;
+  }
+}
+@media (max-width: 560px) {
+  .rz-design-cols {
+    grid-template-columns: 1fr;
+  }
+  .rz-bars li {
+    grid-template-columns: 1fr auto;
+  }
+  .rz-bars i {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .rz-beds li {
+    grid-template-columns: 1fr auto;
+  }
+  .rz-beds li > i {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .rz-spell b {
+    font-size: 1.15rem;
+  }
+  .rz-label {
+    padding: 28px 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1011,5 +1442,9 @@
   .rz-chapter-body,
   .rz-chapters-thread {
     transition: none;
+  }
+  .rz-alert-body,
+  .rz-arch.is-flowing .rz-wire {
+    animation: none;
   }
 }

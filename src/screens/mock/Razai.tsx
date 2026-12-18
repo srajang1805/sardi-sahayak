@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { describe, extract } from '../../api/agent'
 import { fmtWindow, riskWindow, urgencyFromWindow } from '../../api/risk'
 import { useWeather } from '../../lib/hooks'
+import { PixelIcon } from '../../components/ui'
 import { useLang } from '../../lib/i18n'
+import { prefetchReporter } from '../../lib/screens'
 import { C } from './copy'
 import { RescueScene } from './RescueScene'
 import { Details, StorySection } from './Showcase'
@@ -52,28 +54,31 @@ const EXAMPLES = [
 
 const T = {
   title: { hi: 'खुद आज़माइए', en: 'Try it yourself' },
-  label: { hi: 'जैसे किसी दोस्त से कहेंगे, वैसे एक वाक्य लिखिए', en: 'Type a sentence the way you would say it to a friend' },
-  hint: { hi: 'यह वही पार्सर और जोखिम का अंदाज़ा है जो ऐप में चलता है। कोई रिपोर्ट नहीं भेजी जाती।', en: 'This is the same parser and risk estimate the app runs. Nothing is reported.' },
-  understood: { hi: 'सहायक ने समझा', en: 'Sahayak understood' },
-  place: { hi: 'जगह', en: 'Place' },
-  noPlace: { hi: 'जगह नहीं मिली: सहायक पूछेगा', en: 'No place found: Sahayak will ask' },
-  who: { hi: 'कौन', en: 'Who' },
-  blanket: { hi: 'कंबल', en: 'Blanket' },
-  none: { hi: 'नहीं है', en: 'None' },
-  notSaid: { hi: 'नहीं बताया', en: 'Not said' },
-  urgency: { hi: 'ज़रूरत', en: 'Urgency' },
+  lede: {
+    hi: 'एक वाक्य लिखिए, जैसे किसी दोस्त से कहेंगे। साथ में वही खबर बनती है जो सबसे पास के स्वयंसेवक के फ़ोन पर जाएगी।',
+    en: 'Write a sentence the way you would tell a friend. Beside it is the alert the nearest volunteer\'s phone would get.',
+  },
+  label: { hi: 'आपका वाक्य', en: 'Your sentence' },
+  orTry: { hi: 'या इनमें से एक:', en: 'Or one of these:' },
+  hint: { hi: 'वही पार्सर और जोखिम का अंदाज़ा जो ऐप में चलता है। कुछ भेजा नहीं जाता।', en: 'The same parser and risk estimate the app runs. Nothing is sent.' },
+  band: { hi: 'स्वयंसेवक के फ़ोन पर', en: "On a volunteer's phone" },
+  fresh: { hi: 'नई खबर', en: 'New alert' },
+  near: { hi: 'के पास', en: 'near' },
+  noPlace: { hi: 'जगह नहीं मिली: सहायक पूछेगा', en: 'No place yet: Sahayak will ask' },
+  noBlanket: { hi: 'कंबल नहीं है', en: 'No blanket' },
+  blanketNotSaid: { hi: 'कंबल के बारे में नहीं बताया', en: 'Blanket not mentioned' },
   u: [{ hi: 'मदद चाहिए', en: 'Needs help' }, { hi: 'ज़रूरी', en: 'Urgent' }, { hi: 'बहुत ज़रूरी', en: 'Critical' }],
   call112: { hi: 'यह गंभीर लगता है: पहले 112 पर कॉल करें', en: 'This sounds serious: call 112 first' },
-  danger: { hi: 'में ठंड खतरनाक', en: 'to serious cold risk' },
+  danger: { hi: 'गंभीर ठंड के खतरे तक', en: 'to serious cold' },
   dangerNow: { hi: 'अभी: पहले 112', en: 'Now: 112 first' },
-  feels: { hi: 'महसूस', en: 'Feels like' },
+  feels: { hi: 'महसूस', en: 'feels like' },
   wind: { hi: 'हवा', en: 'wind' },
   live: { hi: 'दिल्ली, अभी (Open-Meteo)', en: 'Delhi, now (Open-Meteo)' },
   demoT: { hi: 'डेमो तापमान', en: 'demo temperature' },
   note: { hi: 'अंदाज़ा है, डॉक्टरी सलाह नहीं', en: 'An estimate, not medical advice' },
 }
 
-/** The real parser and time-to-danger model, on cotton. Nothing is sent anywhere. */
+/** The real parser and time-to-danger model, turning a sentence into a volunteer's alert. Nothing is sent. */
 function TryIt() {
   const { lang, pick } = useLang()
   const weather = useWeather()
@@ -83,62 +88,76 @@ function TryIt() {
   const urgency = urgencyFromWindow(risk.windowMin, e.medical)
   // Cells show the window against the longest possible one (8 hours).
   const cells = e.medical ? 0 : Math.max(1, Math.round((risk.windowMin / 480) * 12))
+  const who = describe(e, lang)
+  const place = e.landmark ? pick(e.landmark.name) : null
+  const headline = place ? (lang === 'hi' ? `${place} ${pick(T.near)}, ${who}` : `${who} ${pick(T.near)} ${place}`) : who
+  // The alert is re-stamped whenever what Sahayak understood changes, not on every keystroke.
+  const stamp = [headline, e.noBlanket, e.medical, urgency].join('|')
   return (
     <section className="rz-try" aria-labelledby="rz-try-h">
       <div className="rz-try-in">
-        <h2 id="rz-try-h">{pick(T.title)}</h2>
-        <label className="rz-try-label" htmlFor="rz-try-input">{pick(T.label)}</label>
-        <textarea id="rz-try-input" className="rz-try-input" rows={2} value={text} onChange={(ev) => setText(ev.target.value)} />
-        <div className="rz-chips">
-          {EXAMPLES.map((x) => (
-            <button key={x} className={`rz-chip${x === text ? ' on' : ''}`} onClick={() => setText(x)} aria-pressed={x === text}>
-              {x}
-            </button>
-          ))}
-        </div>
-        <p className="rz-try-hint">{pick(T.hint)}</p>
-      </div>
-
-      <article className="rz-card rz-heard" aria-live="polite" aria-label={pick(T.understood)}>
-        <BlockBorder className="rz-border-card" />
-        <div className="rz-card-body">
-          <h3>{pick(T.understood)}</h3>
-          {e.medical && <p className="rz-112">{pick(T.call112)}</p>}
-          <dl className="rz-facts">
-            <div>
-              <dt>{pick(T.place)}</dt>
-              <dd>{e.landmark ? pick(e.landmark.name) : pick(T.noPlace)}</dd>
-            </div>
-            <div>
-              <dt>{pick(T.who)}</dt>
-              <dd>{describe(e, lang)}</dd>
-            </div>
-            <div>
-              <dt>{pick(T.blanket)}</dt>
-              <dd>{e.noBlanket ? pick(T.none) : pick(T.notSaid)}</dd>
-            </div>
-            <div>
-              <dt>{pick(T.urgency)}</dt>
-              <dd className={`rz-u rz-u${urgency}`}>{pick(T.u[urgency - 1])}</dd>
-            </div>
-          </dl>
-          <div className="rz-risk">
-            <b>{e.medical ? pick(T.dangerNow) : `~${fmtWindow(risk.windowMin, lang)} ${pick(T.danger)}`}</b>
-            <div className="rz-cells" aria-hidden="true">
-              {Array.from({ length: 12 }, (_, i) => <i key={i} className={i < cells ? 'left' : ''} />)}
-            </div>
-            <small className="num">
-              {weather.c}°C · {pick(T.wind)} {weather.windKmh} km/h · {pick(T.feels)} {risk.feelsC}°C · {weather.live ? pick(T.live) : pick(T.demoT)} · {pick(T.note)}
-            </small>
+        <div className="rz-try-say">
+          <h2 id="rz-try-h">{pick(T.title)}</h2>
+          <p className="rz-try-lede">{pick(T.lede)}</p>
+          <label className="rz-try-label" htmlFor="rz-try-input">
+            {pick(T.label)}
+          </label>
+          <textarea id="rz-try-input" className="rz-try-input" rows={3} value={text} onChange={(ev) => setText(ev.target.value)} spellCheck={false} />
+          <p className="rz-try-or">{pick(T.orTry)}</p>
+          <div className="rz-chips">
+            {EXAMPLES.map((x) => (
+              <button key={x} className={`rz-chip${x === text ? ' on' : ''}`} onClick={() => setText(x)} aria-pressed={x === text}>
+                {x}
+              </button>
+            ))}
           </div>
+          <p className="rz-try-hint">{pick(T.hint)}</p>
         </div>
-      </article>
+
+        <article className="rz-alert" aria-live="polite" aria-label={pick(T.band)}>
+          <header className="rz-alert-band">
+            <span>{pick(T.fresh)}</span>
+            <span>{pick(T.band)}</span>
+          </header>
+          <div className="rz-alert-body" key={stamp}>
+            {e.medical && <p className="rz-112">{pick(T.call112)}</p>}
+            <h3>{headline}</h3>
+            <ul className="rz-alert-facts">
+              <li className={place ? '' : 'is-missing'}>
+                <PixelIcon name="pin" size={18} />
+                {place ?? pick(T.noPlace)}
+              </li>
+              <li>
+                <PixelIcon name="bundle" size={18} />
+                {e.noBlanket ? pick(T.noBlanket) : pick(T.blanketNotSaid)}
+              </li>
+              <li className={`rz-u rz-u${urgency}`}>
+                <PixelIcon name="lamp" size={18} />
+                {pick(T.u[urgency - 1])}
+              </li>
+            </ul>
+            <div className="rz-risk">
+              <b>{e.medical ? pick(T.dangerNow) : `~${fmtWindow(risk.windowMin, lang)}`}</b>
+              {!e.medical && <span>{pick(T.danger)}</span>}
+              <div className="rz-cells" aria-hidden="true">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <i key={i} className={i < cells ? 'left' : ''} />
+                ))}
+              </div>
+              <small className="num">
+                {weather.c}°C · {pick(T.wind)} {weather.windKmh} km/h · {pick(T.feels)} {risk.feelsC}°C · {weather.live ? pick(T.live) : pick(T.demoT)} · {pick(T.note)}
+              </small>
+            </div>
+          </div>
+        </article>
+      </div>
     </section>
   )
 }
 
 export function Razai() {
   const { lang, setLang, pick } = useLang()
+  useEffect(prefetchReporter, [])
 
   return (
     <div className="rz">

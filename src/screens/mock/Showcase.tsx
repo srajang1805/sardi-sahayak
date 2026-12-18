@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { findLandmark } from '../../api/places'
+import { fmtWindow, riskWindow } from '../../api/risk'
+import { seedState } from '../../api/seed'
+import type { Who } from '../../api/types'
 import { PixelIcon } from '../../components/ui'
+import { useWeather } from '../../lib/hooks'
 import { useLang } from '../../lib/i18n'
 
 /**
@@ -66,8 +71,8 @@ const S = {
   underH: { hi: 'पीछे क्या चलता है', en: 'What runs underneath' },
   awsH: { hi: 'AWS पर बना', en: 'Built on AWS' },
   awsP: {
-    hi: 'एक Amplify ऐप: साइट, API और डेटाबेस साथ में। GitHub पर push होते ही production पर।',
-    en: 'One Amplify app: the site, the API and the database together. A push to GitHub deploys production.',
+    hi: 'एक रिपोर्ट का रास्ता, ऊपर से नीचे। सब एक Amplify ऐप में: साइट, API और डेटाबेस साथ।',
+    en: 'The path one report takes, top to bottom. All one Amplify app: the site, the API and the database together.',
   },
   designH: { hi: 'यह ऐसा क्यों है', en: 'Why it works this way' },
   teamH: { hi: 'टीम हाजमोला', en: 'Team Hajmola' },
@@ -98,8 +103,8 @@ function Story() {
   const { pick } = useLang()
   const live = useLive()
   const ref = useRef<HTMLElement>(null)
+  const thread = useRef<HTMLElement>(null)
   const [at, setAt] = useState(0)
-  const [progress, setProgress] = useState(0)
 
   useEffect(() => {
     if (!live) return
@@ -111,7 +116,8 @@ function Story() {
       const r = el.getBoundingClientRect()
       const span = r.height - innerHeight
       const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0
-      setProgress(p)
+      // The thread follows every frame without a React render; the step changes only four times.
+      if (thread.current) thread.current.style.transform = `scaleY(${p})`
       setAt(Math.min(STEPS.length - 1, Math.floor(p * STEPS.length)))
     }
     const on = () => {
@@ -170,7 +176,7 @@ function Story() {
         <div className="rz-stage-text">
           {head}
           <ol className="rz-chapters">
-            <i className="rz-chapters-thread" aria-hidden="true" style={{ transform: `scaleY(${progress})` }} />
+            <i className="rz-chapters-thread" aria-hidden="true" ref={thread} />
             {STEPS.map((s, i) => (
               <li key={s.src} className={`rz-chapter${i === at ? ' is-on' : ''}${i < at ? ' is-past' : ''}`} aria-current={i === at ? 'step' : undefined}>
                 <button type="button" className="rz-chapter-btn" onClick={() => goTo(i)}>
@@ -197,42 +203,129 @@ function Story() {
   )
 }
 
-const UNDER: { icon: Parameters<typeof PixelIcon>[0]['name']; tone: 'indigo' | 'cotton' | 'madder' | 'turmeric'; span: 2 | 3 | 4; t: B; d: B }[] = [
-  {
-    icon: 'pin',
-    tone: 'indigo',
-    span: 4,
-    t: { hi: 'जगह, स्पेलिंग ग़लत हो तब भी', en: 'Places, even misspelled' },
-    d: {
-      hi: '"kashmiri get" या "nijamudin" भी समझ आता है। बाकी जगहें Amazon Location Service पर, सिर्फ़ दिल्ली में।',
-      en: '"kashmiri get" or "nijamudin" still lands. Any other place is looked up with Amazon Location Service, inside Delhi.',
-    },
-  },
-  {
-    icon: 'lamp',
-    tone: 'madder',
-    span: 2,
-    t: { hi: 'ठंड के खतरे तक का समय', en: 'Time to serious cold' },
-    d: { hi: 'तापमान, हवा, उम्र और कंबल से अंदाज़ा। डॉक्टरी सलाह नहीं।', en: 'From temperature, wind, age and blanket. An estimate, not medical advice.' },
-  },
-  {
-    icon: 'bundle',
-    tone: 'turmeric',
-    span: 2,
-    t: { hi: 'कोई दो बार न जाए', en: 'Nobody goes twice' },
-    d: { hi: 'एक बचाव एक ही स्वयंसेवक ले सकता है, खाना भी एक ही लाता है।', en: 'One rescue, one volunteer; one person brings the food.' },
-  },
-  {
-    icon: 'house',
-    tone: 'cotton',
-    span: 4,
-    t: { hi: 'आज रात का बिस्तर', en: 'A bed for tonight' },
-    d: {
-      hi: '"मुझे आज रात जगह चाहिए": सबसे पास का रैन बसेरा जिसमें जगह हो, और वहाँ तक रास्ता। बिस्तरों की गिनती अभी सिम्युलेटेड है।',
-      en: '"I need a place tonight": the nearest night shelter with space, and the way there. Bed counts are simulated for now.',
-    },
-  },
-]
+/* ---- What runs underneath: four working pieces of the app, each showing itself ---- */
+
+const MISSPELT = ['kashmiri get', 'nijamudin', 'chandni chok', 'indya gate', 'conaught place']
+
+const U = {
+  placesH: { hi: 'जगह, स्पेलिंग ग़लत हो तब भी', en: 'Places, even misspelled' },
+  placesP: { hi: 'सूची से बाहर की जगहें Amazon Location Service पर ढूँढी जाती हैं, सिर्फ़ दिल्ली के भीतर।', en: 'Places off the list are looked up with Amazon Location Service, inside Delhi only.' },
+  coldH: { hi: 'ठंड के खतरे तक का समय', en: 'Time to serious cold' },
+  coldP: { hi: 'आज रात', en: 'Tonight at' },
+  coldNote: { hi: 'अंदाज़ा है, डॉक्टरी सलाह नहीं', en: 'An estimate, not medical advice' },
+  rows: [
+    { who: 'elder', noBlanket: true, t: { hi: 'बुज़ुर्ग, कंबल नहीं', en: 'Elderly, no blanket' } },
+    { who: 'adult', noBlanket: true, t: { hi: 'बड़े, कंबल नहीं', en: 'Adult, no blanket' } },
+    { who: 'adult', noBlanket: false, t: { hi: 'बड़े, कंबल है', en: 'Adult, has a blanket' } },
+  ] as { who: Who; noBlanket: boolean; t: B }[],
+  onceH: { hi: 'कोई दो बार न जाए', en: 'Nobody goes twice' },
+  onceP: { hi: 'जो पहले "मदद करने निकलें" दबाए, बचाव उसका। बाकी सबको यही दिखता है:', en: 'Whoever taps "I\'ll go" first takes the rescue. Everyone else sees:' },
+  taken: { hi: 'पहले ही ले लिया:', en: 'Already claimed by' },
+  stamped: { hi: 'लिया', en: 'Taken' },
+  food: { hi: 'कोई और पहले से खाना ला रहे हैं', en: 'Someone else is already bringing food' },
+  bedH: { hi: 'आज रात का बिस्तर', en: 'A bed for tonight' },
+  bedP: { hi: '"मुझे आज रात जगह चाहिए" कहें: सबसे पास का रैन बसेरा जिसमें जगह हो, और वहाँ तक रास्ता।', en: 'Say "I need a place tonight": the nearest night shelter with space, and the way there.' },
+  beds: { hi: 'खाली', en: 'free' },
+  sim: { hi: 'सिम्युलेटेड', en: 'Simulated' },
+}
+
+function Places() {
+  const { pick } = useLang()
+  const found = MISSPELT.map((said) => ({ said, lm: findLandmark(said) })).filter((x) => x.lm).slice(0, 4)
+  return (
+    <li className="rz-patch tone-indigo span-7">
+      <h3>{pick(U.placesH)}</h3>
+      <ul className="rz-spell">
+        {found.map(({ said, lm }) => (
+          <li key={said}>
+            <s>{said}</s>
+            <PixelIcon name="back" size={14} className="rz-spell-arrow" />
+            <b>{pick(lm!.name)}</b>
+          </li>
+        ))}
+      </ul>
+      <p>{pick(U.placesP)}</p>
+    </li>
+  )
+}
+
+function Cold() {
+  const { lang, pick } = useLang()
+  const w = useWeather()
+  return (
+    <li className="rz-patch tone-madder span-5">
+      <h3>{pick(U.coldH)}</h3>
+      <ul className="rz-bars">
+        {U.rows.map((r) => {
+          const min = riskWindow({ tempC: w.c, windKmh: w.windKmh, who: r.who, noBlanket: r.noBlanket, medical: false }).windowMin
+          return (
+            <li key={r.t.en}>
+              <span>{pick(r.t)}</span>
+              <i style={{ inlineSize: `${Math.max(6, (min / 480) * 100)}%` }} />
+              <b className="num">~{fmtWindow(min, lang)}</b>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="num">
+        {pick(U.coldP)} {w.c}°C · {pick(U.coldNote)}
+      </p>
+    </li>
+  )
+}
+
+function Once() {
+  const { pick } = useLang()
+  const [ojas, yash] = seedState(0).volunteers
+  return (
+    <li className="rz-patch tone-turmeric span-5">
+      <h3>{pick(U.onceH)}</h3>
+      <p>{pick(U.onceP)}</p>
+      <div className="rz-claims">
+        <div className="rz-claim is-mine">
+          <b>{pick(ojas.name)}</b>
+          <span className="rz-claim-stamp">{pick(U.stamped)}</span>
+        </div>
+        <div className="rz-claim">
+          <b>{pick(yash.name)}</b>
+          <span>
+            {pick(U.taken)} {pick(ojas.name)}
+          </span>
+        </div>
+        <div className="rz-claim">
+          <PixelIcon name="bowl" size={14} />
+          <span>{pick(U.food)}</span>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function Beds() {
+  const { pick } = useLang()
+  const shelters = [...seedState(0).shelters].sort((a, b) => b.free - a.free)
+  return (
+    <li className="rz-patch tone-cotton span-7">
+      <h3>
+        {pick(U.bedH)} <span className="rz-sim">{pick(U.sim)}</span>
+      </h3>
+      <p>{pick(U.bedP)}</p>
+      <ul className="rz-beds">
+        {shelters.map((x) => (
+          <li key={x.id}>
+            <span>{pick(x.name)}</span>
+            <i aria-hidden="true">
+              <i style={{ inlineSize: `${(x.free / x.capacity) * 100}%` }} />
+            </i>
+            <b className="num">
+              {x.free} {pick(U.beds)}
+            </b>
+          </li>
+        ))}
+      </ul>
+    </li>
+  )
+}
 
 function Underneath() {
   const { pick } = useLang()
@@ -240,90 +333,158 @@ function Underneath() {
     <section className="rz-feat" aria-labelledby="rz-feat-h">
       <h2 id="rz-feat-h">{pick(S.underH)}</h2>
       <ul className="rz-quilt">
-        {UNDER.map((f) => (
-          <li key={f.t.en} className={`rz-patch tone-${f.tone} span-${f.span}`}>
-            <PixelIcon name={f.icon} size={22} />
-            <h3>{pick(f.t)}</h3>
-            <p>{pick(f.d)}</p>
-          </li>
-        ))}
+        <Places />
+        <Cold />
+        <Once />
+        <Beds />
       </ul>
     </section>
   )
 }
 
-const AWS: { name: string; does: B }[] = [
-  { name: 'AWS Amplify (Gen 3)', does: { hi: 'साइट, CDN और API सर्वर; preview और production अलग।', en: 'The site, its CDN and the API server; preview and production apart.' } },
-  { name: 'Amplify Postgres', does: { hi: 'बचाव, स्वयंसेवक, स्टॉक और फ़ोटो। हर बदलाव लॉक के साथ।', en: 'Rescues, volunteers, stock and photos. Every change under a lock.' } },
-  { name: 'Amazon Polly', does: { hi: 'Kiara की आवाज़, हिंदी और अंग्रेज़ी में।', en: "Kiara's voice, in Hindi and English." } },
-  { name: 'Amazon Location Service', does: { hi: 'सूची से बाहर की जगहें, दिल्ली की सीमा में।', en: 'Places off the list, inside Delhi.' } },
-  { name: 'AWS IAM', does: { hi: 'सिर्फ़ ज़रूरी अनुमति: आवाज़ और जगह की खोज।', en: 'Only what is needed: speech and place search.' } },
-  { name: 'Amazon CloudWatch', does: { hi: 'सर्वर और access logs।', en: 'Server and access logs.' } },
-]
+/* ---- AWS: the path one report takes, drawn ---- */
+
+const ARCH = {
+  phone: { name: { hi: 'फ़ोन का ब्राउज़र', en: 'The phone\'s browser' }, does: { hi: 'आवाज़, फ़ोटो, GPS', en: 'Voice, photo, GPS' } },
+  amplify: { name: 'AWS Amplify Gen 3', does: { hi: 'साइट, CDN और API सर्वर। preview और production अलग, push होते ही deploy।', en: 'The site, CDN and API server. Preview and production apart; a push deploys.' } },
+  out: [
+    { name: 'Amplify Postgres', does: { hi: 'बचाव, स्वयंसेवक, स्टॉक, फ़ोटो। हर बदलाव लॉक के साथ।', en: 'Rescues, volunteers, stock, photos. Every change under a lock.' } },
+    { name: 'Amazon Polly', does: { hi: 'Kiara की आवाज़, हिंदी और अंग्रेज़ी।', en: "Kiara's voice, Hindi and English." } },
+    { name: 'Amazon Location Service', does: { hi: 'सूची से बाहर की जगहें, दिल्ली के भीतर।', en: 'Places off the list, inside Delhi.' } },
+  ],
+  iam: { hi: 'AWS IAM: सर्वर को सिर्फ़ यही तीन पहुँच', en: 'AWS IAM: the server reaches only these three' },
+  logs: { name: 'Amazon CloudWatch', does: { hi: 'सर्वर और access logs', en: 'Server and access logs' } },
+}
 
 function Aws() {
-  const { pick, lang } = useLang()
-  const flow: B[] = [
-    { hi: 'फ़ोन', en: 'Phone' },
-    { hi: 'Amplify: साइट + API', en: 'Amplify: site + API' },
-    { hi: 'Postgres · Polly · Location', en: 'Postgres · Polly · Location' },
-  ]
+  const { pick } = useLang()
+  const ref = useRef<HTMLDivElement>(null)
+  // The stitches carry a report down the path a few times when the drawing comes into view.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        el.classList.add('is-flowing')
+        io.disconnect()
+      }
+    }, { threshold: 0.4 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
   return (
     <section className="rz-aws" aria-labelledby="rz-aws-h">
       <div className="rz-aws-in">
         <div className="rz-aws-copy">
           <h2 id="rz-aws-h">{pick(S.awsH)}</h2>
           <p>{pick(S.awsP)}</p>
-          <ol className="rz-flow" aria-label={lang === 'hi' ? 'एक रिपोर्ट का रास्ता' : 'The path of one report'}>
-            {flow.map((f) => (
-              <li key={f.en}>{pick(f)}</li>
-            ))}
-          </ol>
         </div>
-        <dl className="rz-aws-list">
-          {AWS.map((a) => (
-            <div key={a.name}>
-              <dt>{a.name}</dt>
-              <dd>{pick(a.does)}</dd>
+        <div className="rz-arch" ref={ref}>
+          <div className="rz-node is-phone">
+            <b>{pick(ARCH.phone.name)}</b>
+            <span>{pick(ARCH.phone.does)}</span>
+          </div>
+          <i className="rz-wire" aria-hidden="true" />
+          <div className="rz-amp-row">
+            <div className="rz-node is-amplify">
+              <b>{ARCH.amplify.name}</b>
+              <span>{pick(ARCH.amplify.does)}</span>
             </div>
-          ))}
-        </dl>
+            <div className="rz-node is-logs">
+              <b>{ARCH.logs.name}</b>
+              <span>{pick(ARCH.logs.does)}</span>
+            </div>
+          </div>
+          <i className="rz-wire" aria-hidden="true" />
+          <div className="rz-iam">
+            <span className="rz-iam-label">{pick(ARCH.iam)}</span>
+            <div className="rz-fan">
+              {ARCH.out.map((n) => (
+                <div key={n.name} className="rz-node">
+                  <b>{n.name}</b>
+                  <span>{pick(n.does)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   )
 }
 
-const DESIGN: { t: B; d: B }[] = [
-  {
-    t: { hi: 'आवाज़ पहले, हिंदी पहले', en: 'Voice first, Hindi first' },
-    d: { hi: 'ठिठुरते हाथों से टाइप करना मुश्किल है, इसलिए एक बटन और बोलिए। जवाब भी सुनाई देता है।', en: 'Typing with numb hands is hard, so it is one button and your voice. The answer is spoken back.' },
-  },
-  {
-    t: { hi: 'एक समय पर एक काम', en: 'One thing at a time' },
-    d: { hi: 'हर कदम पर एक बड़ा बटन: बोलिए, फ़ोटो, खाना। स्वयंसेवक के लिए: खबर, रास्ते में, पूरा।', en: 'One big button a step: speak, photo, food. For volunteers: alert, on the way, done.' },
-  },
-  {
-    t: { hi: 'रात के लिए बना', en: 'Made for the night' },
-    d: { hi: 'गहरा नीला परदा, बड़े अक्षर, लैंप जैसे पीले बटन। यह पेज रज़ाई जैसा है: जो हम पहुँचाते हैं।', en: 'A deep indigo screen, large type, lamp-yellow buttons. This page is a quilt: the thing we deliver.' },
-  },
-  {
-    t: { hi: 'जानकारी कम, सच्ची', en: 'Little data, honest data' },
-    d: { hi: 'नाम या नंबर नहीं लिया जाता, फ़ोटो बचाव पूरा होते ही मिटती है, और जो आँकड़ा असली नहीं उस पर "सिम्युलेटेड" लिखा है।', en: 'No name or number is taken, the photo is deleted when the rescue closes, and anything not real yet says "simulated".' },
-  },
-]
+/* ---- Why it works this way: each choice beside the piece of the app it shaped ---- */
+
+const D = {
+  voice: { t: { hi: 'आवाज़ पहले, हिंदी पहले', en: 'Voice first, Hindi first' }, d: { hi: 'ठिठुरते हाथों से टाइप करना मुश्किल है। एक बटन दबाइए और बोलिए; जवाब भी सुनाई देता है।', en: 'Typing with numb hands is hard. Hold one button and speak; the answer is spoken back.' } },
+  one: { t: { hi: 'एक समय पर एक काम', en: 'One thing at a time' }, d: { hi: 'स्वयंसेवक को हर पल एक ही कदम दिखता है, और एक ही बड़ा बटन।', en: 'A volunteer sees one step at a time, and one big button.' } },
+  night: { t: { hi: 'रात के लिए बना', en: 'Made for the night' }, d: { hi: 'ऐप गहरे नील पर, बड़े अक्षरों में। यह पेज रज़ाई के रंगों में: जो हम पहुँचाते हैं।', en: 'The app is deep indigo with large type. This page wears a quilt\'s colours: what we deliver.' } },
+  data: { t: { hi: 'जानकारी कम, सच्ची', en: 'Little data, honest data' }, d: { hi: 'जो असली नहीं, उस पर "सिम्युलेटेड" लिखा है।', en: 'Anything not real yet says "simulated".' } },
+  name: { hi: 'नाम', en: 'Name' },
+  phone: { hi: 'फ़ोन नंबर', en: 'Phone number' },
+  photo: { hi: 'फ़ोटो', en: 'Photo' },
+  notTaken: { hi: 'नहीं लिया जाता', en: 'Never asked' },
+  deleted: { hi: 'बचाव पूरा होते ही मिटती है', en: 'Deleted when the rescue closes' },
+  swatches: [
+    { c: 'var(--rz-indigo)', n: { hi: 'नील', en: 'Indigo' } },
+    { c: 'var(--rz-madder)', n: { hi: 'मजीठ', en: 'Madder' } },
+    { c: 'var(--rz-turmeric)', n: { hi: 'हल्दी', en: 'Turmeric' } },
+    { c: 'var(--rz-cotton)', n: { hi: 'सूती', en: 'Cotton' } },
+  ],
+}
 
 function Design() {
-  const { pick } = useLang()
+  const { pick, t } = useLang()
   return (
     <section className="rz-design" aria-labelledby="rz-design-h">
       <h2 id="rz-design-h">{pick(S.designH)}</h2>
       <div className="rz-design-cols">
-        {DESIGN.map((x) => (
-          <div key={x.t.en} className="rz-why">
-            <h3>{pick(x.t)}</h3>
-            <p>{pick(x.d)}</p>
+        <div className="rz-why">
+          <div className="rz-why-show" aria-hidden="true">
+            <span className="rz-mic">
+              <PixelIcon name="mic" size={26} />
+            </span>
+            <b>{t('holdToSpeak')}</b>
           </div>
-        ))}
+          <h3>{pick(D.voice.t)}</h3>
+          <p>{pick(D.voice.d)}</p>
+        </div>
+        <div className="rz-why">
+          <div className="rz-why-show" aria-hidden="true">
+            <ol className="rz-vsteps">
+              <li className="is-on"><span className="num">1</span>{t('vstep1')}</li>
+              <li><span className="num">2</span>{t('vstep2')}</li>
+              <li><span className="num">3</span>{t('vstep3')}</li>
+            </ol>
+          </div>
+          <h3>{pick(D.one.t)}</h3>
+          <p>{pick(D.one.d)}</p>
+        </div>
+        <div className="rz-why">
+          <div className="rz-why-show is-cotton">
+            <ul className="rz-swatches">
+              {D.swatches.map((x) => (
+                <li key={x.n.en}>
+                  <i style={{ background: x.c }} />
+                  {pick(x.n)}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <h3>{pick(D.night.t)}</h3>
+          <p>{pick(D.night.d)}</p>
+        </div>
+        <div className="rz-why">
+          <div className="rz-why-show">
+            <dl className="rz-privacy">
+              <div><dt>{pick(D.name)}</dt><dd>{pick(D.notTaken)}</dd></div>
+              <div><dt>{pick(D.phone)}</dt><dd>{pick(D.notTaken)}</dd></div>
+              <div><dt>{pick(D.photo)}</dt><dd>{pick(D.deleted)}</dd></div>
+            </dl>
+          </div>
+          <h3>{pick(D.data.t)}</h3>
+          <p>{pick(D.data.d)}</p>
+        </div>
       </div>
     </section>
   )
@@ -336,20 +497,23 @@ const TEAM: { n: B; lead?: boolean }[] = [
   { n: { hi: 'विशाखा कुमारी', en: 'Vishakha Kumari' } },
 ]
 
+/** The team, sewn on like a quilt's maker's label. */
 function Team() {
   const { pick } = useLang()
   return (
     <section className="rz-team" aria-labelledby="rz-team-h">
-      <h2 id="rz-team-h">{pick(S.teamH)}</h2>
-      <p>{pick(S.teamP)}</p>
-      <ul>
-        {TEAM.map((m) => (
-          <li key={m.n.en}>
-            <b>{pick(m.n)}</b>
-            {m.lead && <span>{pick(S.lead)}</span>}
-          </li>
-        ))}
-      </ul>
+      <div className="rz-label">
+        <h2 id="rz-team-h">{pick(S.teamH)}</h2>
+        <ul>
+          {TEAM.map((m) => (
+            <li key={m.n.en}>
+              {pick(m.n)}
+              {m.lead && <span>{pick(S.lead)}</span>}
+            </li>
+          ))}
+        </ul>
+        <p>{pick(S.teamP)}</p>
+      </div>
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { distanceKm, rescueStatus, walkMinutes } from '../api/escalation'
-import { GeoMap } from '../components/GeoMap'
+import { GeoMap } from '../components/LazyGeoMap'
 import type { Bilingual, DemoState, ReportResult, Rescue, Shelter } from '../api/types'
 import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak, primeVoice, preloadSpeech, useSpeaking } from '../lib/hooks'
 import { STRINGS, useLang } from '../lib/i18n'

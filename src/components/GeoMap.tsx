@@ -25,7 +25,7 @@ export type MapRescue = Pick<Rescue, 'id' | 'urgency' | 'area' | 'exact' | 'accu
   mine: boolean
 }
 
-interface Props {
+export interface GeoMapProps {
   rescues: MapRescue[]
   shelters?: Shelter[]
   pickups?: Pickup[]
@@ -72,7 +72,7 @@ const beaconIcon = (label: string, calm: boolean) =>
     html: `<div class="geo-beacon${calm ? ' calm' : ''}" title="${label.replace(/"/g, '&quot;')}"><i class="pulse"></i><i class="pulse"></i><i class="pulse"></i><i class="pin"></i></div>`,
   })
 
-export function GeoMap({ rescues, shelters = NONE_S, pickups = NONE_P, me, route, selectedId, onSelect, label, tall, beacon, helper, compact }: Props) {
+export function GeoMap({ rescues, shelters = NONE_S, pickups = NONE_P, me, route, selectedId, onSelect, label, tall, beacon, helper, compact }: GeoMapProps) {
   const { lang, t } = useLang()
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)

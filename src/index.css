@@ -3151,3 +3151,9 @@ body::after {
 .vol-rest {
   margin-top: 0;
 }
+
+/* While an app screen's code arrives: the same night ground, no flash of cotton. */
+.route-wait {
+  min-height: 100dvh;
+  background: var(--night, #141b3d);
+}

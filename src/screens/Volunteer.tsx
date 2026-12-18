@@ -4,7 +4,7 @@ import { canSeePhoto } from '../api/core'
 import { describe } from '../api/agent'
 import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
-import { GeoMap, type MapRescue } from '../components/GeoMap'
+import { GeoMap, type MapRescue } from '../components/LazyGeoMap'
 import { Skyline } from '../components/Winter'
 import { FoodPanel, RescuePhoto } from '../components/Care'
 import { Kohra, coldness, thaw } from '../components/Kohra'
@@ -14,6 +14,7 @@ import { minutesLeft } from '../api/risk'
 import { useLang } from '../lib/i18n'
 
 const VOL_KEY = 'sardi-sahayak:volunteer'
+const PICK_VIEWER = { kind: 'reporter' } as const
 const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'declined']
 
 function volunteerFromHash(): string | null {
@@ -34,7 +35,8 @@ export function Volunteer() {
 
 function PickVolunteer({ onPick }: { onPick: (id: string) => void }) {
   const { t, pick } = useLang()
-  const state = useDemo({ kind: 'control' })
+  // The list of names is public; the control-room view needs the PIN, so it would come back empty.
+  const state = useDemo(PICK_VIEWER)
   return (
     <div className="screen volunteer">
       <TopBar />

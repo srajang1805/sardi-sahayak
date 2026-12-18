@@ -34,17 +34,43 @@ export function RescueScene() {
       setWalker(el.getPointAtLength(len))
       return
     }
+    // Runs only while the scene is on screen and the tab is visible; it picks up where it paused.
     let raf = 0
-    const t0 = performance.now()
+    let clock = 0
+    let last = 0
+    let seen = true
     const tick = (now: number) => {
-      const s = ((now - t0) / 1000) % LOOP
+      clock += Math.min(now - (last || now), 100)
+      last = now
+      const s = (clock / 1000) % LOOP
       setT(s)
       const p = el.getPointAtLength(inOut(seg(s, 4, 8)) * len)
       setWalker({ x: p.x, y: p.y })
       raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    const sync = () => {
+      const run = seen && !document.hidden
+      if (run && !raf) {
+        last = 0
+        raf = requestAnimationFrame(tick)
+      } else if (!run && raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+    }
+    const svg = el.ownerSVGElement ?? el
+    const io = new IntersectionObserver(([e]) => {
+      seen = e.isIntersecting
+      sync()
+    })
+    io.observe(svg)
+    document.addEventListener('visibilitychange', sync)
+    sync()
+    return () => {
+      cancelAnimationFrame(raf)
+      io.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+    }
   }, [])
 
   const act = ACTS.findLastIndex((a) => t >= a)

@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { LangProvider } from './lib/i18n'
-import { Control } from './screens/Control'
+import { loadReporter } from './lib/screens'
 import { Razai } from './screens/mock/Razai'
-import { Reporter } from './screens/Reporter'
-import { Volunteer } from './screens/Volunteer'
+
+// The landing page ships alone; each app screen (and the map library the volunteer and control
+// screens use) loads the first time it is opened.
+const Reporter = lazy(() => loadReporter().then((m) => ({ default: m.Reporter })))
+const Volunteer = lazy(() => import('./screens/Volunteer').then((m) => ({ default: m.Volunteer })))
+const Control = lazy(() => import('./screens/Control').then((m) => ({ default: m.Control })))
 
 /** Hash routes so static hosting (Amplify, S3) needs no rewrite rules. */
 function useRoute() {
@@ -25,7 +29,9 @@ export default function App() {
   const route = useRoute()
   return (
     <LangProvider>
-      {route.startsWith('/report') ? <Reporter /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Razai />}
+      <Suspense fallback={<div className="route-wait" />}>
+        {route.startsWith('/report') ? <Reporter /> : route.startsWith('/volunteer') ? <Volunteer /> : route.startsWith('/control') ? <Control /> : <Razai />}
+      </Suspense>
     </LangProvider>
   )
 }
