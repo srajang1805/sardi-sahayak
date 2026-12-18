@@ -16,6 +16,9 @@ export const GREETINGS: Record<'report' | 'bed', Bilingual> = {
   },
 }
 
+/** The first thing Sahayak says on every call, always in English: which language to talk in. */
+export const ASK_LANG = 'Hello, this is Sardi Sahayak. Would you like to talk in Hindi or English?'
+
 /** A short fingerprint of a text (FNV-1a), to tell whether a recording still matches it. */
 export function textHash(text: string): string {
   let h = 0x811c9dc5

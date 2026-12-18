@@ -3157,3 +3157,14 @@ body::after {
   min-height: 100dvh;
   background: var(--night, #141b3d);
 }
+
+/* The first question of every call: Hindi or English, two equal answers side by side. */
+.step-panel.lang-pick {
+  grid-template-columns: 1fr 1fr;
+}
+.lang-pick .care-btn {
+  justify-content: center;
+  text-align: center;
+  min-height: 64px;
+  font-size: 1.25rem;
+}

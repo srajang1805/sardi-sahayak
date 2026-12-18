@@ -28,3 +28,6 @@ dist-ssr
 /.amplify/
 /dist-server/
 /voice-samples/
+
+# Demo video project and renders (large files)
+demo-video/

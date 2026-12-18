@@ -2,10 +2,18 @@
 // call answers at once. Run after editing src/api/greetings.ts: npm run voice:greetings
 import { writeFileSync } from 'node:fs'
 import { PollyClient, SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
-import { GREETINGS, textHash } from '../src/api/greetings'
+import { ASK_LANG, GREETINGS, textHash } from '../src/api/greetings'
 
 const polly = new PollyClient({ region: 'ap-southeast-2' })
 const made: Record<string, string> = {}
+
+const ask = await polly.send(
+  new SynthesizeSpeechCommand({ Engine: 'generative', VoiceId: 'Kiara', LanguageCode: 'en-IN', OutputFormat: 'mp3', Text: ASK_LANG }),
+)
+const askAudio = await ask.AudioStream!.transformToByteArray()
+writeFileSync('public/voice/ask-lang.mp3', askAudio)
+made.ask = textHash(ASK_LANG)
+console.log('ask-lang.mp3', askAudio.length, 'bytes')
 
 for (const mode of ['report', 'bed'] as const) {
   for (const lang of ['hi', 'en'] as const) {

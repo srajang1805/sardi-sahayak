@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { GREETINGS } from '../api/greetings'
+import { ASK_LANG, GREETINGS } from '../api/greetings'
 import type { Bilingual, Lang } from '../api/types'
 
 export const STRINGS = {
@@ -33,6 +33,8 @@ export const STRINGS = {
   greetListen: { hi: 'सुनें', en: 'Listen' },
   greetTapHint: { hi: 'आवाज़ के लिए स्क्रीन पर कहीं भी छुएँ', en: 'Touch anywhere on the screen to hear this' },
   speakingNow: { hi: 'बोल रहे हैं', en: 'speaking' },
+  askLang: { hi: ASK_LANG, en: ASK_LANG },
+  askLangLabel: { hi: 'भाषा चुनें', en: 'Choose a language' },
   greetReport: GREETINGS.report,
   greetBed: GREETINGS.bed,
   typeInstead: { hi: 'बोल नहीं सकते? लिखें', en: "Can't speak? Type instead" },
@@ -283,7 +285,7 @@ const LangContext = createContext<Ctx | null>(null)
 const LANG_KEY = 'sardi-sahayak:lang'
 
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) as Lang) || 'hi')
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) as Lang) || 'en')
   useEffect(() => {
     localStorage.setItem(LANG_KEY, lang)
     document.documentElement.lang = lang

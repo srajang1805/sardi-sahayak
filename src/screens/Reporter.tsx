@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { distanceKm, rescueStatus, walkMinutes } from '../api/escalation'
 import { GeoMap } from '../components/LazyGeoMap'
-import type { Bilingual, DemoState, ReportResult, Rescue, Shelter } from '../api/types'
+import type { Bilingual, DemoState, Lang, ReportResult, Rescue, Shelter } from '../api/types'
 import { useDemo, useGeolocation, useNow, useSpeechInput, useWeather, speak, primeVoice, preloadSpeech, useSpeaking } from '../lib/hooks'
 import { STRINGS, useLang } from '../lib/i18n'
-import { textHash } from '../api/greetings'
+import { ASK_LANG, textHash } from '../api/greetings'
 import RECORDED from '../api/greeting-audio.json'
 import { Breath, Skyline } from '../components/Winter'
 import { CameraButton, FoodPanel } from '../components/Care'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
-type Turn = { who: 'you'; text: string; photo?: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean; greeting?: boolean }
+type Turn = { who: 'you'; text: string; photo?: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean; greeting?: boolean; ask?: boolean }
+/** A line Sahayak speaks, in one language, from its recording when there is one. */
+type Line = { text: string; lang: Lang; file?: string }
 type Mode = 'report' | 'bed'
 /** The call, one step at a time: say what you saw, send a photo, answer about food, then follow the help. */
 type Step = 'speak' | 'photo' | 'food' | 'done'
@@ -25,7 +27,7 @@ const NO_RESCUES: never[] = []
 const CONNECT_MAX_MS = 6000
 
 export function Reporter() {
-  const { lang, t, pick } = useLang()
+  const { lang, setLang, t, pick } = useLang()
   const temp = useWeather()
   const mic = useSpeechInput(lang)
   const geo = useGeolocation()
@@ -48,28 +50,51 @@ export function Reporter() {
   const held = useRef(false)
   const speaking = useSpeaking()
   // Sahayak's greeting for each kind of call, and its ready recording if it matches the text.
-  const greetingFor = (m: Mode) => {
+  const greetingFor = (m: Mode, l: Lang = lang) => {
     const text = STRINGS[m === 'report' ? 'greetReport' : 'greetBed']
-    const key = `${m}-${lang}` as keyof typeof RECORDED
-    const file = RECORDED[key] === textHash(text[lang]) ? `${import.meta.env.BASE_URL}voice/greet-${key}.mp3` : undefined
-    return { text, file }
+    const key = `${m}-${l}` as keyof typeof RECORDED
+    const file = RECORDED[key] === textHash(text[l]) ? `${import.meta.env.BASE_URL}voice/greet-${key}.mp3` : undefined
+    return { text, line: { text: text[l], lang: l, file } as Line }
   }
-  // Browsers won't play sound before the person has touched the page. When the greeting is
-  // refused, it waits for the first touch anywhere.
-  const [greetWaiting, setGreetWaiting] = useState(false)
+  /** Every call opens by asking, in English, which language to talk in. */
+  const askLine: Line = {
+    text: ASK_LANG,
+    lang: 'en',
+    file: RECORDED.ask === textHash(ASK_LANG) ? `${import.meta.env.BASE_URL}voice/ask-lang.mp3` : undefined,
+  }
+  const [asking, setAsking] = useState(() => !myId)
+  // Browsers won't play sound before the person has touched the page. When the opening line
+  // is refused, it waits for the first touch anywhere.
+  const [waiting, setWaiting] = useState<Line | null>(null)
+  function voice(line: Line, auto = false) {
+    if (!auto) primeVoice()
+    speak(line.text, line.lang, line.file, auto).then((r) => setWaiting(r === 'blocked' ? line : null))
+  }
 
-  // Fetch the greeting's audio ahead, so it plays the moment it's allowed.
+  // Fetch both greetings' audio ahead, so the one chosen plays the moment it's allowed.
   useEffect(() => {
-    const g = greetingFor(mode)
-    preloadSpeech(g.text[lang], lang, g.file)
-  }, [mode, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+    for (const l of ['hi', 'en'] as const) {
+      const g = greetingFor(mode, l)
+      preloadSpeech(g.line.text, l, g.line.file)
+    }
+  }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Sahayak picks up: the greeting shows and plays. `auto`: nobody tapped for it. */
-  function greet(m: Mode, auto = false) {
-    const g = greetingFor(m)
+  function greet(m: Mode, auto = false, l: Lang = lang) {
+    const g = greetingFor(m, l)
     setTurns([{ who: 'sahayak', text: g.text, greeting: true }])
-    if (!auto) primeVoice()
-    speak(g.text[lang], lang, g.file, auto).then((r) => setGreetWaiting(r === 'blocked'))
+    voice(g.line, auto)
+  }
+  function ask() {
+    setTurns([{ who: 'sahayak', text: STRINGS.askLang, ask: true }])
+    voice(askLine, true)
+  }
+  /** The caller picked a language: talk in it from here on. */
+  function chooseLang(l: Lang) {
+    setLang(l)
+    setAsking(false)
+    setWaiting(null)
+    greet(mode, false, l)
   }
 
   // Like ringing a helpline: Sahayak answers as soon as the screen opens.
@@ -80,27 +105,25 @@ export function Reporter() {
   useEffect(() => {
     if (greeted.current || myId) return
     greeted.current = true
-    const g = greetingFor(mode)
-    Promise.race([preloadSpeech(g.text[lang], lang, g.file), new Promise((r) => setTimeout(r, CONNECT_MAX_MS))]).then(() => {
+    Promise.race([preloadSpeech(askLine.text, 'en', askLine.file), new Promise((r) => setTimeout(r, CONNECT_MAX_MS))]).then(() => {
       setConnecting(false)
-      greet(mode, true)
+      ask()
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Refused: the first touch anywhere plays it, unless that touch starts the caller talking.
   useEffect(() => {
-    if (!greetWaiting) return
+    if (!waiting) return
+    const line = waiting
     const onTouch = (e: Event) => {
-      setGreetWaiting(false)
-      if ((e.target as Element).closest?.('.holdbtn, .typebox, .greet-play')) return
-      const g = greetingFor(mode)
-      primeVoice()
-      speak(g.text[lang], lang, g.file)
+      setWaiting(null)
+      if ((e.target as Element).closest?.('.holdbtn, .typebox, .greet-play, .lang-pick')) return
+      voice(line)
     }
     const kinds = ['click', 'touchend', 'keydown'] as const
     kinds.forEach((k) => document.addEventListener(k, onTouch, { capture: true, once: true }))
     return () => kinds.forEach((k) => document.removeEventListener(k, onTouch, { capture: true }))
-  }, [greetWaiting, mode, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [waiting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function chooseMode(m: Mode) {
     setMode(m)
@@ -297,13 +320,14 @@ export function Reporter() {
                 )}
               </span>
               <p>{pick(turn.text)}</p>
-              {turn.greeting && greetWaiting && (
+              {(turn.greeting || turn.ask) && waiting && i === 0 && (
                 <button
                   type="button"
                   className="greet-play"
                   onClick={() => {
-                    setGreetWaiting(false)
-                    greet(mode)
+                    const line = waiting
+                    setWaiting(null)
+                    voice(line)
                   }}
                 >
                   {t('greetListen')}
@@ -334,7 +358,13 @@ export function Reporter() {
 
       <footer className="speak">
         {errorText && <p className="speak-error" role="status">{errorText}</p>}
-        {(step === 'speak' || mode === 'bed') && (
+        {asking && (
+          <div className="step-panel lang-pick" key="lang" role="group" aria-label={t('askLangLabel')}>
+            <button type="button" className="btn btn-lamp care-btn" lang="hi" onClick={() => chooseLang('hi')}>हिंदी</button>
+            <button type="button" className="btn btn-claim care-btn" lang="en" onClick={() => chooseLang('en')}>English</button>
+          </div>
+        )}
+        {!asking && (step === 'speak' || mode === 'bed') && (
           <div className="step-panel" key="speak">
         <button
           type="button"
@@ -444,12 +474,12 @@ export function Reporter() {
           </div>
         )}
         <div className="speak-links">
-          {!forcedTyping && (step === 'speak' || mode === 'bed') ? (
+          {!asking && !forcedTyping && (step === 'speak' || mode === 'bed') ? (
             <button className="linkbtn" onClick={() => setTyping((v) => !v)}>
               {typing ? t('holdToSpeak') : t('typeInstead')}
             </button>
           ) : <span />}
-          {(myId || turns.length > 0) && !(step === 'done' && mode === 'report' && myId) && (
+          {!asking && (myId || turns.length > 0) && !(step === 'done' && mode === 'report' && myId) && (
             <button className="linkbtn" onClick={startOver}>{t('newReport')}</button>
           )}
         </div>
