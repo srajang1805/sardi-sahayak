@@ -126,7 +126,7 @@ export function Reporter() {
     setBusy(false)
     // When this person already has a photo, the food question is part of the same reply.
     const next: Step | null = res.rescue && mode === 'report' ? (!res.rescue.photoAt ? 'photo' : !res.rescue.food?.by ? 'food' : 'done') : null
-    const reply = next === 'food' ? join(res.reply, foodQuestion(!!res.rescue?.food)) : res.reply
+    const reply = next === 'food' ? join(res.reply, foodQuestion(!!res.rescue?.food)) : next === 'done' ? join(res.reply, STRINGS.saidGoodbye) : res.reply
     setTurns((x) => [...x, { who: 'sahayak', text: reply, medical: res.medical }])
     speak(reply[lang], lang)
     if (res.rescue) {
@@ -159,7 +159,7 @@ export function Reporter() {
       step === 'photo'
         ? [join(STRINGS.saidPhotoThanks, foodQuestion(hungry)), join(STRINGS.saidPhotoSkipped, foodQuestion(hungry))]
         : step === 'food'
-          ? [STRINGS.saidFoodMine, STRINGS.saidFoodVolunteer, STRINGS.saidFoodNone]
+          ? [STRINGS.saidFoodMine, STRINGS.saidFoodVolunteer, STRINGS.saidFoodNone].map((l) => join(l, STRINGS.saidGoodbye))
           : []
     lines.forEach((l) => preloadSpeech(l[lang], lang))
   }, [step, hungry, lang]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -186,7 +186,8 @@ export function Reporter() {
     setStep('done')
     if (myId && key && c === 'mine') await api.food(myId, 'offer', { kind: 'reporter', key })
     if (myId && key && c === 'volunteer') await api.food(myId, 'ask', { kind: 'reporter', key })
-    say(c === 'mine' ? STRINGS.saidFoodMine : c === 'volunteer' ? STRINGS.saidFoodVolunteer : STRINGS.saidFoodNone)
+    // One closing line: what happens next, then thanks and the offer to report someone else.
+    say(join(c === 'mine' ? STRINGS.saidFoodMine : c === 'volunteer' ? STRINGS.saidFoodVolunteer : STRINGS.saidFoodNone, STRINGS.saidGoodbye))
   }
 
   async function begin() {
@@ -431,13 +432,24 @@ export function Reporter() {
             </button>
           </div>
         )}
+        {step === 'done' && mode === 'report' && myId && (
+          <div className="step-panel" key="done">
+            <button type="button" className="btn btn-claim care-btn" onClick={startOver}>
+              <PixelIcon name="mic" />
+              <span>
+                {t('anotherTitle')}
+                <span className="btn-sub">{t('anotherSub')}</span>
+              </span>
+            </button>
+          </div>
+        )}
         <div className="speak-links">
           {!forcedTyping && (step === 'speak' || mode === 'bed') ? (
             <button className="linkbtn" onClick={() => setTyping((v) => !v)}>
               {typing ? t('holdToSpeak') : t('typeInstead')}
             </button>
           ) : <span />}
-          {(myId || turns.length > 0) && (
+          {(myId || turns.length > 0) && !(step === 'done' && mode === 'report' && myId) && (
             <button className="linkbtn" onClick={startOver}>{t('newReport')}</button>
           )}
         </div>

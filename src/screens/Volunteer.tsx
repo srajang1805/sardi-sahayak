@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, landmarkById } from '../api'
+import { api } from '../api'
+import { canSeePhoto } from '../api/core'
+import { describe } from '../api/agent'
 import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from '../api/escalation'
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
@@ -7,7 +9,7 @@ import { Skyline } from '../components/Winter'
 import { FoodPanel, RescuePhoto } from '../components/Care'
 import { Kohra, coldness, thaw } from '../components/Kohra'
 import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, placeLabel, rescueHeadline, useAgo } from '../components/ui'
-import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
+import { preloadSpeech, primeVoice, speak, stopVoice, useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
 import { useLang } from '../lib/i18n'
 
@@ -95,6 +97,12 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
     if (fresh.length) {
       const r = state.rescues.find((x) => x.id === fresh[0])
       alerts.ring(t('notifTitle'), r ? `${placeLabel(r, lang)} ${t('nearArea')}` : t('alertingYou'))
+      // Then Sahayak reads out the details, if this phone may play sound yet.
+      const row = r && rows.find((x) => x.r.id === r.id)
+      if (row && me) {
+        const photo = !!r.photoAt && canSeePhoto(r, viewer, state)
+        setTimeout(() => speak(spoken(r, row.st, me, lang, distanceKm(me.at, r.exact ?? r.area), photo), lang, undefined, true), 1500)
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alertKey])
@@ -112,6 +120,17 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
     lastStock.current = pickup?.stock
   }, [pickup])
 
+  // After "I'll go", once the full details (exact spot, the reporter's words) arrive, read them out.
+  const claimedHere = useRef<string | null>(null)
+  const mineKey = mine && mine.r.exact ? mine.r.id : ''
+  useEffect(() => {
+    if (!mine || !me || claimedHere.current !== mine.r.id) return
+    claimedHere.current = null
+    speak(spoken(mine.r, mine.st, me, lang, distanceKm(me.at, mine.r.exact ?? mine.r.area), !!mine.r.photoAt), lang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mineKey])
+  useEffect(() => () => stopVoice(), [])
+
   // Opening a card counts as seeing it; the lamp stops pulsing on this phone.
   useEffect(() => {
     if (focus && !focus.r.seenBy.includes(id)) api.markSeen(focus.r.id, id)
@@ -120,6 +139,7 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
   if (!me || !pickup) return null
 
   const goOnDuty = async () => {
+    primeVoice()
     const next = !me.onDuty
     await api.setDuty(id, next)
     if (next) {
@@ -177,6 +197,16 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
           <span className="duty-pos">{me.onDuty ? t('alertsOn') : t('dutyHintOff')}</span>
         )}
       </div>
+      <main className="vol-main">
+        {focus ? (
+          <RescueCard key={focus.r.id} row={focus} me={me} state={state} now={now} onClaimed={(rid) => (claimedHere.current = rid)} />
+        ) : (
+          <div className="empty-state">
+            <p>{t('allQuiet')}</p>
+            <Skyline className="sky-quiet" />
+          </div>
+        )}
+      </main>
       <GeoMap
         rescues={mapRescues}
         shelters={state.shelters}
@@ -187,11 +217,7 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
         onSelect={setSelected}
         label={t('openRescues')}
       />
-      <main className="vol-main">
-        {focus ? <RescueCard key={focus.r.id} row={focus} me={me} state={state} now={now} /> : <div className="empty-state">
-            <p>{t('allQuiet')}</p>
-            <Skyline className="sky-quiet" />
-          </div>}
+      <main className="vol-main vol-rest">
         <StockStrip pickup={pickup} flash={flash} />
         {open.filter((x) => x !== focus).length > 0 && (
           <RescueList title={t('openRescues')} rows={open.filter((x) => x !== focus)} me={me} onPick={setSelected} />
@@ -205,12 +231,58 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
   )
 }
 
-function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState; now: number }) {
+/** What Sahayak says about a rescue to a volunteer: who, what they need, how far, what to do. */
+function spoken(r: Rescue, st: Status, me: V, lang: 'hi' | 'en', km: number, photo: boolean): string {
+  const place = placeLabel(r, lang)
+  const mine = r.claimedBy === me.id && st.state === 'claimed'
+  const min = walkMinutes(km)
+  const d = km.toFixed(1)
+  if (lang === 'hi') {
+    const parts = [
+      mine ? `यह मदद अब आपकी है: ${place} के पास, ${describe(r, 'hi')}।` : `नई मदद: ${place} के पास, ${describe(r, 'hi')}।`,
+      r.medical ? 'हालत गंभीर लग रही है, ज़रूरत हो तो 112 पर कॉल कीजिए।' : '',
+      r.noBlanket ? 'उनके पास कंबल नहीं है।' : '',
+      r.food && !r.food.givenAt ? 'उन्हें खाना भी चाहिए।' : '',
+      mine && r.transcript ? `रिपोर्ट करने वाले ने कहा: ${r.transcript}।` : '',
+      photo ? 'फ़ोटो देखकर उन्हें पहचानिए।' : '',
+      `आपसे ${d} किलोमीटर दूर, लगभग ${min} मिनट पैदल।`,
+      mine ? 'कंबल लेकर जाइए। "रास्ता" बटन से नक्शा खुलेगा, और पहुँचकर बताइए कि मदद कैसे पूरी हुई।' : 'जा सकें, तो "मदद करने निकलें" दबाइए।',
+    ]
+    return parts.filter(Boolean).join(' ')
+  }
+  const parts = [
+    mine ? `This rescue is yours: ${describe(r, 'en')} near ${place}.` : `New rescue: ${describe(r, 'en')} near ${place}.`,
+    r.medical ? 'It looks serious; call 112 if needed.' : '',
+    r.noBlanket ? 'They have no blanket.' : '',
+    r.food && !r.food.givenAt ? 'They need food too.' : '',
+    mine && r.transcript ? `The reporter said: ${r.transcript}.` : '',
+    photo ? 'Use the photo to recognise them.' : '',
+    `${d} kilometres from you, about ${min} minutes on foot.`,
+    mine ? 'Take a blanket. The route button opens the map; when you are done, tap how it ended.' : "If you can go, tap \"I'll go\".",
+  ]
+  return parts.filter(Boolean).join(' ')
+}
+
+/** Where this rescue is for this volunteer: 1 alert, 2 on the way, 3 done. */
+function VSteps({ at }: { at: 0 | 1 | 2 }) {
+  const { t } = useLang()
+  return (
+    <ol className="vsteps" aria-label={`${at + 1}/3`}>
+      {[t('vstep1'), t('vstep2'), t('vstep3')].map((l, i) => (
+        <li key={l} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+          <span className="vsteps-n num">{i < at ? '✓' : i + 1}</span>
+          {l}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state: DemoState; now: number; onClaimed: (id: string) => void }) {
   const { lang, t, pick } = useLang()
   const { r, st } = row
   const [pending, setPending] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const lm = landmarkById(r.landmarkId)
   const isMine = r.claimedBy === me.id
   const km = distanceKm(me.at, r.exact ?? r.area)
   const shelter = state.shelters.find((s) => s.id === r.shelterId)
@@ -221,6 +293,8 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
   const noStock = (pickup?.stock ?? 0) <= 0
   const alertingMe = st.alerted.some((v) => v.id === me.id)
   const ago = useAgo()
+  const photo = !!r.photoAt && !r.photoGone && canSeePhoto(r, { kind: 'volunteer', id: me.id }, state)
+  const step: 0 | 1 | 2 | null = isOpen(st) ? 0 : isMine && st.state === 'claimed' ? 1 : st.state === 'closed' && isMine ? 2 : null
 
   async function run(fn: () => Promise<unknown>) {
     setPending(true)
@@ -230,66 +304,77 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
   }
   const claim = () =>
     run(async () => {
+      primeVoice()
       const res = await api.claim(r.id, me.id)
-      if (res.ok) return
+      if (res.ok) return onClaimed(r.id)
       if (res.reason === 'taken') {
         const by = state.volunteers.find((v) => v.id === res.by)
         setMsg(`${t('takenBy')} ${by ? pick(by.name) : ''}`)
       } else setMsg(t(res.reason === 'no-stock' ? 'noStock' : res.reason === 'busy' ? 'busy' : 'goneNow'))
     })
+  const line = spoken(r, st, me, lang, km, photo)
+  const listen = () => {
+    primeVoice()
+    speak(line, lang)
+  }
+  // Ready before the tap, so "Listen" answers at once.
+  useEffect(() => {
+    if (st.state !== 'closed') preloadSpeech(line, lang)
+  }, [line, lang, st.state])
 
   const right = st.state === 'waiting' ? `${t('nextIn')} ${fmtClock(st.msLeft)}` : r.id
   return (
     <article className={`paper rescue-card${st.state === 'closed' ? ' is-closed' : ''}`} aria-labelledby={`h-${r.id}`}>
       <StateBand state={st.state} right={right} />
       {st.state === 'claimed' && st.overdue && <div className="band band-overdue">{t('overdue')}</div>}
-      {alertingMe && (
-        <div className="alert-strip" role="status">
-          {t('alertingYou')}
-          {st.alerted.length > 1 && (
-            <span>
-              {' · '}
-              {t('alsoAlerted')}: {st.alerted.filter((v) => v.id !== me.id).map((v) => pick(v.name)).join(', ')}
-            </span>
-          )}
-        </div>
-      )}
+      {alertingMe && <div className="alert-strip" role="status">{t('alertingYou')}</div>}
+      {step !== null && <VSteps at={step} />}
+      {st.state !== 'closed' && <RescuePhoto r={r} viewer={{ kind: 'volunteer', id: me.id }} state={state} hero />}
       <div className="paper-body">
         {isMine && st.state === 'claimed' && <span className="stamp" aria-hidden="true">{t('stamped')}</span>}
-        <h2 id={`h-${r.id}`} className="paper-title">
-          {isMine || !lm ? rescueHeadline(r, lang) : r.nearKm > 1 ? `${placeLabel(r, lang)} ${t('nearArea')} (${r.nearKm.toFixed(1)} ${t('km')})` : `${placeLabel(r, lang)} ${t('nearArea')}`}
-        </h2>
-        <div className="tags">
-          {r.medical && <span className="tag tag-medical">{t('medicalTag')}</span>}
-          <Urgency level={r.urgency} />
-          {r.noBlanket && <span className="tag">{t('noBlanket')}</span>}
-          {r.food && !r.food.givenAt && <span className="tag tag-food">{t('foodNeedTag')}</span>}
-          {r.photoAt && !r.photoGone && <span className="tag tag-photo">{t('photoTag')}</span>}
-          {r.reports > 1 && (
-            <span className="tag">
-              <span className="num">{r.reports}</span> {t('reportsN')}
-            </span>
-          )}
-          <span className="tag num">{r.tempC}°C</span>
-          <span className="tag">{ago(now - r.createdAt)}</span>
-          {isMine && r.exact && (
-            <span className="tag tag-gps">
-              {r.source === 'gps' ? <>{t('gpsTag')} <span className="num">±{r.accuracyM ?? '?'} {t('metres')}</span></> : t('landmarkTag')}
-            </span>
+        <div className="card-head">
+          <h2 id={`h-${r.id}`} className="paper-title">
+            {rescueHeadline(r, lang)}
+          </h2>
+          {st.state !== 'closed' && (
+            <button type="button" className="listen" onClick={listen}>
+              <PixelIcon name="speaker" size={14} /> {t('listen')}
+            </button>
           )}
         </div>
+        <ul className="facts">
+          {r.medical && <li className="fact-medical">{t('factMedical')}</li>}
+          {r.noBlanket && (
+            <li>
+              <PixelIcon name="bundle" size={14} /> {t('factNoBlanket')}
+            </li>
+          )}
+          {r.food && !r.food.givenAt && (
+            <li>
+              <PixelIcon name="bowl" size={14} /> {t('factFood')}
+            </li>
+          )}
+          <li>
+            <PixelIcon name="pin" size={14} />
+            <span className="num">
+              {km.toFixed(1)} {t('km')} · ~{walkMinutes(km)} {t('min')} {t('factWalk')}
+            </span>
+          </li>
+          <li className="fact-quiet">
+            <Urgency level={r.urgency} />
+            <span className="num">
+              {r.tempC}°C · {ago(now - r.createdAt)}
+              {r.reports > 1 && ` · ${r.reports} ${t('reportsN')}`}
+            </span>
+          </li>
+        </ul>
         {st.state !== 'closed' && <RiskMeter r={r} now={now} />}
-        <p className="paper-meta num">
-          {km.toFixed(1)} {t('km')} · ~{walkMinutes(km)} {t('min')}
-        </p>
 
         {isMine && r.transcript && (
           <blockquote className="heard">
             <span>{t('heard')}</span>“{r.transcript}”
           </blockquote>
         )}
-        <RescuePhoto r={r} viewer={{ kind: 'volunteer', id: me.id }} />
-        {!isMine && isOpen(st) && <p className="paper-note">{t('exactAfterClaim')}</p>}
         {!isMine && st.state === 'claimed' && claimer && <p className="paper-note">{pick(claimer.name)} {t('ev_claimed')}</p>}
         {st.state === 'closed' && r.outcome && (
           <p className="paper-outcome">
@@ -310,6 +395,7 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
               {pending ? t('claiming') : t('claim')}
               {!pending && <span className="btn-sub">{t('claimSub')}</span>}
             </button>
+            {!busy && !noStock && <p className="paper-note small">{t('exactAfterClaim')}</p>}
             {busy && <p className="paper-note">{t('busy')}</p>}
             {noStock && !busy && <p className="paper-error">{t('noStock')}</p>}
           </>
@@ -318,8 +404,8 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
         {isMine && st.state === 'claimed' && (
           <>
             {st.overdue && <p className="paper-error">{t('overdueHint')}</p>}
-            <p className="paper-note">{t('takeBlanket')}</p>
             {r.exact && <NavButton to={r.exact} from={me.at} label={t('navToPerson')} />}
+            <p className="paper-note">{t('takeBlanket')}</p>
             {shelter && (
               <div className="shelter-line">
                 <PixelIcon name="house" size={14} />

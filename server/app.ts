@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { canSeeClose, ops, redact, type Actor } from '../src/api/core'
+import { canSeePhoto, ops, redact, type Actor } from '../src/api/core'
 import type { GpsFix, Outcome, Viewer } from '../src/api/types'
 import { change, deletePhoto, getPhoto, putPhoto, read, restart } from './store'
 import { allowed, speech } from './voice'
@@ -161,12 +161,13 @@ app.post('/photo', async (c) => {
   return c.json({ ok: true })
 })
 
-/** The photo, for the coordinator and the volunteer going there (claimed, or bringing food). */
+/** The photo: on-duty volunteers while the rescue is open, then whoever is going, and control. */
 app.get('/photo/:id', async (c) => {
   const viewer = viewerOf(c)
   const id = c.req.param('id')
-  const r = (await read()).rescues.find((x) => x.id === id)
-  if (!r || !canSeeClose(r, viewer)) throw new Bad('not allowed to see this photo', 401)
+  const s = await read()
+  const r = s.rescues.find((x) => x.id === id)
+  if (!r || !canSeePhoto(r, viewer, s)) throw new Bad('not allowed to see this photo', 401)
   const image = await getPhoto(id)
   if (!image) return c.json({ error: 'no photo' }, 404)
   return c.body(new Uint8Array(image), 200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' })

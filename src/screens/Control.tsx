@@ -165,7 +165,7 @@ function ControlRoom({ state }: { state: DemoState }) {
                     <a href={googleViewUrl(focus.r.exact)} target="_blank" rel="noreferrer">Google Maps</a>
                   </p>
                 )}
-                <RescuePhoto r={focus.r} viewer={VIEWER} />
+                <RescuePhoto r={focus.r} viewer={VIEWER} state={state} />
                 <FoodPanel r={focus.r} actor={{ kind: 'control' }} state={state} />
                 <h3 className="sub-title">{t('timeline')}</h3>
                 <ol className="timeline">

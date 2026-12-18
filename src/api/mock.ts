@@ -1,4 +1,4 @@
-import { canSeeClose, ops, redact, type Actor, type ClaimResult, type FoodResult } from './core'
+import { canSeePhoto, ops, redact, type Actor, type ClaimResult, type FoodResult } from './core'
 import { LANDMARKS, seedState } from './seed'
 import type { DemoState, GpsFix, Outcome, ReportResult, Viewer } from './types'
 
@@ -106,8 +106,9 @@ export const mockApi: Api = {
     return ok
   },
   photoUrl: async (id, viewer) => {
-    const r = load().rescues.find((x) => x.id === id)
-    return r && canSeeClose(r, viewer) ? localStorage.getItem(photoKey(id)) : null
+    const s = load()
+    const r = s.rescues.find((x) => x.id === id)
+    return r && canSeePhoto(r, viewer, s) ? localStorage.getItem(photoKey(id)) : null
   },
   food: (id, action, actor) =>
     run((s, now) => (action === 'ask' ? ops.askFood(s, now, id, actor) : action === 'offer' ? ops.offerFood(s, now, id, actor) : ops.foodGiven(s, now, id, actor)), 200),

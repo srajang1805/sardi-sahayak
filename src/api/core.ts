@@ -24,6 +24,16 @@ export function canSeeClose(r: Rescue, viewer: Viewer) {
   return viewer.kind === 'volunteer' && (r.claimedBy === viewer.id || r.food?.by === viewer.id)
 }
 
+/**
+ * The photo is for recognising the person: every on-duty volunteer may see it while nobody has
+ * taken the rescue, so they can decide to go; after that only whoever is going, and control.
+ */
+export function canSeePhoto(r: Rescue, viewer: Viewer, s: Pick<DemoState, 'volunteers'>) {
+  if (canSeeClose(r, viewer)) return true
+  if (viewer.kind !== 'volunteer' || r.claimedBy || r.closedAt) return false
+  return !!s.volunteers.find((v) => v.id === viewer.id)?.onDuty
+}
+
 /** What a viewer may see, like the Cedar policy. The reporter key never leaves the server. */
 export function redact(r: Rescue, viewer: Viewer): Rescue {
   const { reporterKey: _key, ...rest } = r // eslint-disable-line @typescript-eslint/no-unused-vars

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../api'
-import { canSeeClose, type Actor, type FoodResult } from '../api/core'
+import { canSeePhoto, type Actor, type FoodResult } from '../api/core'
 import type { DemoState, Rescue, Viewer } from '../api/types'
 import { useLang } from '../lib/i18n'
 import { NavButton, PixelIcon } from './ui'
@@ -73,9 +73,9 @@ export function CameraButton({ onPhoto, label, sub, busy, big }: { onPhoto: (jpe
 }
 
 /** The photo for those allowed to see it (the coordinator and the volunteer going); a note for everyone else. */
-export function RescuePhoto({ r, viewer }: { r: Rescue; viewer: Viewer }) {
+export function RescuePhoto({ r, viewer, state, hero }: { r: Rescue; viewer: Viewer; state: Pick<DemoState, 'volunteers'>; hero?: boolean }) {
   const { t } = useLang()
-  const allowed = canSeeClose(r, viewer)
+  const allowed = canSeePhoto(r, viewer, state)
   const [url, setUrl] = useState<string | null>(null)
   const vkey = viewer.kind === 'volunteer' ? viewer.id : viewer.kind
   useEffect(() => {
@@ -97,19 +97,23 @@ export function RescuePhoto({ r, viewer }: { r: Rescue; viewer: Viewer }) {
     }
   }, [allowed, r.id, r.photoAt, r.photoGone, vkey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (r.photoGone) return <p className="care-note care-line">{t('photoGone')}</p>
+  if (r.photoGone) return hero ? null : <p className="care-note care-line">{t('photoGone')}</p>
   if (!r.photoAt) return null
   if (!allowed) {
+    // Someone else is going: their photo stays with them.
+    if (viewer.kind === 'volunteer' && r.claimedBy) return null
     return (
-      <p className="care-note care-line">
-        <PixelIcon name="camera" size={12} /> {t('photoAfterClaim')}
+      <p className={hero ? 'photo-locked' : 'care-note care-line'}>
+        <PixelIcon name="camera" size={hero ? 16 : 12} /> {t('photoOffDuty')}
       </p>
     )
   }
   return (
-    <figure className="care care-photo">
+    <figure className={hero ? 'photo-hero' : 'care care-photo'}>
       {url ? <img className="care-img" src={url} alt={t('photoAlt')} /> : <div className="care-img care-img-wait" aria-hidden="true" />}
-      <figcaption className="care-note">{t('photoAlt')}</figcaption>
+      <figcaption className={hero ? 'photo-hero-cap' : 'care-note'}>
+        <PixelIcon name="camera" size={12} /> {t('photoAlt')}
+      </figcaption>
     </figure>
   )
 }
