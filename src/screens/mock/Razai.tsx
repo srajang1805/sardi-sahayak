@@ -5,6 +5,7 @@ import { useWeather } from '../../lib/hooks'
 import { useLang } from '../../lib/i18n'
 import { C } from './copy'
 import { RescueScene } from './RescueScene'
+import { Details, StorySection } from './Showcase'
 import './razai.css'
 
 /**
@@ -157,6 +158,7 @@ export function Razai() {
           <p>{pick(C.sub)}</p>
           <div className="rz-actions">
             <a className="rz-cta" href="#/report">{pick(C.open)}</a>
+            <a className="rz-link" href="#/volunteer">{lang === 'hi' ? 'स्वयंसेवक की स्क्रीन' : 'Volunteer screen'}</a>
             <a className="rz-link" href="#/control">{lang === 'hi' ? 'कंट्रोल रूम देखें' : 'See the control room'}</a>
           </div>
         </div>
@@ -164,37 +166,12 @@ export function Razai() {
         <RescueScene />
       </section>
 
+      <StorySection />
+
       <TryIt />
 
-      <section className="rz-sample" aria-label={lang === 'hi' ? 'एक बचाव' : 'One rescue'}>
-        <article className="rz-card">
-          <BlockBorder className="rz-border-card" />
-          <div className="rz-card-body">
-            <span className="rz-stamp">{pick(C.card.state)}</span>
-            <p className="rz-id num">R-102</p>
-            <h2>{pick(C.card.place)}</h2>
-            <p className="rz-who">{pick(C.card.who)}</p>
-            <div className="rz-risk">
-              <b>{pick(C.card.risk)}</b>
-              <div className="rz-cells" role="img" aria-label={pick(C.card.risk)}>
-                {Array.from({ length: 12 }, (_, i) => <i key={i} className={i < 7 ? 'left' : ''} />)}
-              </div>
-              <small>{pick(C.card.feels)}</small>
-            </div>
-          </div>
-        </article>
-        <ol className="rz-steps">
-          {C.steps.map((st, i) => (
-            <li key={i}>
-              <span className="rz-n num">{i + 1}</span>
-              <div>
-                <h3>{pick(st.t)}</h3>
-                <p>{pick(st.d)}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Details />
+
       <footer className="rz-foot">{pick(C.foot)}</footer>
       <BlockBorder className="rz-border-bottom" />
     </div>

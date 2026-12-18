@@ -429,3 +429,587 @@
     gap: 24px;
   }
 }
+
+/* ---- Product story: tour, quilt of features, AWS, design choices, team ---- */
+.rz section h2 {
+  text-wrap: balance;
+}
+.rz-feat,
+.rz-design,
+.rz-team {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 72px 24px 24px;
+}
+.rz-story h2,
+.rz-feat h2,
+.rz-design h2,
+.rz-team h2,
+.rz-aws h2 {
+  margin: 0 0 12px;
+  font: 400 clamp(1.8rem, 3.4vw, 2.6rem) / 1.2 var(--f-paper);
+  color: var(--rz-indigo);
+}
+
+/* The story: one device frame holds while the call goes by (the page's one scroll moment) */
+.rz-story {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+  --rz-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --rz-ease-io: cubic-bezier(0.77, 0, 0.175, 1);
+}
+.rz-story-head p {
+  margin: 0;
+  max-width: 34em;
+  color: var(--rz-soft);
+}
+.rz-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 56px;
+  align-items: center;
+}
+.rz-stage-text {
+  display: grid;
+  gap: 32px;
+}
+.rz-chapters {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 28px;
+  list-style: none;
+}
+/* The thread down the steps: plain cotton seam, madder stitches filling as the call goes on */
+.rz-chapters::before,
+.rz-chapters-thread {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+}
+.rz-chapters::before {
+  background: repeating-linear-gradient(180deg, var(--rz-line) 0 10px, transparent 10px 16px);
+}
+.rz-chapters-thread {
+  display: block;
+  background: repeating-linear-gradient(180deg, var(--rz-madder) 0 10px, transparent 10px 16px);
+  transform-origin: top;
+  transition: transform 200ms linear;
+}
+.rz-chapter + .rz-chapter {
+  margin-top: 6px;
+}
+.rz-chapter-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 0;
+  margin-left: -36px;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rz-chapter-btn:focus-visible {
+  outline: 3px solid var(--rz-turmeric);
+  outline-offset: 2px;
+}
+.rz-chapter-n {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font: 700 0.75rem/1 var(--f-ui);
+  color: var(--rz-soft);
+  background: var(--rz-cotton);
+  border: 2px solid var(--rz-line);
+  border-radius: 50%;
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease, transform 400ms var(--rz-ease);
+}
+.rz-chapter h3 {
+  margin: 0;
+  font: 400 1.25rem/1.3 var(--f-paper);
+  color: var(--rz-soft);
+  transition: color 300ms ease;
+}
+.rz-chapter.is-on .rz-chapter-n,
+.rz-chapter.is-past .rz-chapter-n {
+  color: #fff7ea;
+  background: var(--rz-madder);
+  border-color: var(--rz-madder);
+}
+.rz-chapter.is-on .rz-chapter-n {
+  transform: scale(1.25);
+}
+.rz-chapter.is-on h3 {
+  color: var(--rz-indigo);
+  font-size: 1.6rem;
+}
+/* The open step's two lines unfold; the others fold to their title */
+.rz-chapter-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 500ms var(--rz-ease);
+}
+.rz-chapter-body p {
+  overflow: hidden;
+  margin: 0;
+  max-width: 32em;
+  color: var(--rz-soft);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.rz-chapter.is-on .rz-chapter-body {
+  grid-template-rows: 1fr;
+}
+.rz-chapter.is-on .rz-chapter-body p {
+  opacity: 1;
+  padding: 4px 0 14px;
+  transition-delay: 120ms;
+}
+
+/* The device: a phone that turns into the volunteer's phone, then opens into a laptop */
+.rz-stage-visual {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0;
+  container-type: inline-size;
+}
+.rz-device {
+  --dev-h: min(74svh, 660px);
+  position: relative;
+  width: calc(var(--dev-h) * 390 / 844);
+  height: var(--dev-h);
+  padding: 9px;
+  background: var(--rz-indigo);
+  border-radius: 30px;
+  box-shadow: 0 30px 60px -30px rgb(31 45 92 / 0.75);
+  outline: 1.5px dashed rgb(255 247 234 / 0.35);
+  outline-offset: -5px;
+  overflow: hidden;
+  transition:
+    width 800ms var(--rz-ease-io),
+    height 800ms var(--rz-ease-io),
+    border-radius 800ms var(--rz-ease-io),
+    background-color 500ms ease;
+}
+.rz-device.dev-volunteer {
+  background: var(--rz-madder);
+}
+.rz-device.dev-control {
+  width: min(100%, 680px);
+  height: calc(min(100%, 680px) * 900 / 1440);
+  border-radius: 12px;
+  background: var(--rz-ink);
+}
+.rz-story.is-live .rz-device.dev-control {
+  width: 100cqi;
+  height: calc(100cqi * 900 / 1440 + 18px);
+}
+
+/* On a phone the same moment, stacked: the heading, the step in hand, then the device */
+@media (max-width: 860px) {
+  .rz-story.is-live .rz-stage {
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 18px;
+  }
+  .rz-story.is-live .rz-story-head p,
+  .rz-story.is-live .rz-device-name,
+  .rz-story.is-live .rz-chapters::before,
+  .rz-story.is-live .rz-chapters-thread {
+    display: none;
+  }
+  .rz-story.is-live h2 {
+    margin: 0;
+    font-size: 1.7rem;
+  }
+  .rz-story.is-live .rz-stage-text {
+    gap: 10px;
+  }
+  .rz-story.is-live .rz-chapters {
+    padding: 0;
+    min-height: 8.2em;
+  }
+  .rz-story.is-live .rz-chapter:not(.is-on) {
+    display: none;
+  }
+  .rz-story.is-live .rz-chapter.is-on {
+    animation: rz-step-in 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .rz-story.is-live .rz-chapter-btn {
+    margin-left: 0;
+    min-height: 0;
+  }
+  .rz-story.is-live .rz-chapter.is-on h3 {
+    font-size: 1.3rem;
+  }
+  .rz-story.is-live .rz-chapter-body p {
+    font-size: 0.95rem;
+    padding-bottom: 0;
+  }
+  .rz-story.is-live .rz-device {
+    --dev-h: min(52svh, 460px);
+  }
+}
+@keyframes rz-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.rz-screen {
+  position: absolute;
+  inset: 9px;
+  width: calc(100% - 18px);
+  height: calc(100% - 18px);
+  object-fit: cover;
+  object-position: top;
+  border-radius: 22px;
+  opacity: 0;
+  clip-path: inset(100% 0 0 0 round 22px);
+  filter: blur(6px);
+  transition:
+    opacity 450ms ease,
+    clip-path 700ms var(--rz-ease),
+    filter 500ms var(--rz-ease),
+    border-radius 800ms var(--rz-ease-io);
+}
+.rz-device.dev-control .rz-screen {
+  border-radius: 5px;
+}
+/* The next screen rises from the foot of the frame and settles sharp */
+.rz-screen.is-on {
+  opacity: 1;
+  clip-path: inset(0 0 0 0 round 22px);
+  filter: none;
+}
+/* The screen before leaves upward, softening */
+.rz-screen.is-past {
+  clip-path: inset(0 0 100% 0 round 22px);
+  opacity: 0.6;
+}
+.rz-device-name {
+  font: 700 0.85rem/1.4 var(--f-ui);
+  color: var(--rz-soft);
+}
+
+/* Without the moment (phones, reduced motion): each step stands, its screen under it */
+.rz-story.is-still {
+  padding-top: 72px;
+}
+.rz-story.is-still .rz-chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 40px 28px;
+  padding: 0;
+  margin-top: 28px;
+}
+.rz-story.is-still .rz-chapters::before {
+  display: none;
+}
+.rz-story.is-still .rz-chapter {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.rz-story.is-still .rz-chapter-n {
+  color: #fff7ea;
+  background: var(--rz-madder);
+  border-color: var(--rz-madder);
+}
+.rz-story.is-still .rz-chapter h3 {
+  color: var(--rz-indigo);
+}
+.rz-story.is-still .rz-chapter p {
+  margin: 0 0 8px;
+  color: var(--rz-soft);
+}
+.rz-story.is-still .rz-device {
+  --dev-h: 520px;
+  max-width: 100%;
+}
+.rz-story.is-still .rz-device.dev-control {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1440 / 900;
+}
+.rz-story.is-still .rz-screen {
+  transition: none;
+}
+@media (max-width: 560px) {
+  .rz-story.is-still .rz-device {
+    --dev-h: min(560px, 120vw);
+    margin-inline: auto;
+  }
+}
+
+/* Features: one quilt, patches sewn edge to edge */
+.rz-quilt {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 3px solid var(--rz-indigo);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--rz-indigo);
+  gap: 3px;
+}
+.rz-patch {
+  position: relative;
+  padding: 26px 24px 28px;
+  outline: 1.5px dashed currentColor;
+  outline-offset: -9px;
+}
+.rz-patch.span-2 {
+  grid-column: span 2;
+}
+.rz-patch.span-3 {
+  grid-column: span 3;
+}
+.rz-patch.span-4 {
+  grid-column: span 4;
+}
+.rz-patch.span-6 {
+  grid-column: span 6;
+}
+.rz-patch h3 {
+  margin: 12px 0 6px;
+  font: 400 1.35rem/1.3 var(--f-paper);
+}
+.rz-patch p {
+  margin: 0;
+  max-width: 44em;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.rz-patch.tone-indigo {
+  background: var(--rz-indigo-2);
+  color: #fff7ea;
+}
+.rz-patch.tone-indigo p {
+  color: #e6e0f0;
+}
+.rz-patch.tone-cotton {
+  background: #fbf5ea;
+  color: var(--rz-indigo);
+}
+.rz-patch.tone-cotton p {
+  color: var(--rz-soft);
+}
+.rz-patch.tone-madder {
+  background: var(--rz-madder);
+  color: #fff7ea;
+}
+.rz-patch.tone-madder p {
+  color: #fbe3dc;
+}
+.rz-patch.tone-turmeric {
+  background: var(--rz-turmeric);
+  color: var(--rz-ink);
+}
+.rz-patch.tone-turmeric p {
+  color: #3d2e14;
+}
+.rz-patch .picon {
+  display: block;
+}
+.rz-patch.span-4 h3 {
+  font-size: 1.7rem;
+}
+.rz-patch.span-4 p {
+  font-size: 1.05rem;
+}
+
+/* AWS: an indigo panel, like the hero scene */
+.rz-aws {
+  margin-top: 72px;
+  background: var(--rz-indigo);
+  color: #fff7ea;
+  border-block: 3px solid var(--rz-madder);
+}
+.rz-aws-in {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 64px 24px;
+}
+.rz-aws h2 {
+  color: #fff7ea;
+}
+.rz-aws-copy p {
+  margin: 0 0 28px;
+  color: #dcd8ea;
+}
+.rz-flow {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-flow li {
+  position: relative;
+  padding: 12px 16px;
+  font-weight: 700;
+  color: var(--rz-ink);
+  background: var(--rz-turmeric);
+  border-radius: 4px;
+  outline: 1.5px dashed rgb(42 33 24 / 0.5);
+  outline-offset: -5px;
+}
+/* The stitch that joins one stop to the next */
+.rz-flow li + li {
+  margin-top: 28px;
+}
+.rz-flow li + li::before {
+  content: '';
+  position: absolute;
+  left: 28px;
+  top: -28px;
+  height: 28px;
+  border-left: 3px dashed var(--rz-turmeric);
+}
+.rz-flow li:nth-child(2) {
+  margin-left: 24px;
+}
+.rz-flow li:nth-child(3) {
+  margin-left: 48px;
+  background: #fbf5ea;
+}
+.rz-aws-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+.rz-aws-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 12em) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1.5px dashed rgb(255 247 234 / 0.3);
+}
+.rz-aws-list > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.rz-aws-list dt {
+  font-weight: 700;
+  color: var(--rz-turmeric);
+}
+.rz-aws-list dd {
+  margin: 0;
+  color: #e6e2f0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+/* Design choices: plain reading, two columns */
+.rz-design-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px 56px;
+  margin-top: 28px;
+}
+.rz-why h3 {
+  margin: 0 0 8px;
+  padding-bottom: 8px;
+  font: 400 1.35rem/1.3 var(--f-paper);
+  color: var(--rz-indigo);
+  border-bottom: 2px dashed var(--rz-line);
+}
+.rz-why p {
+  margin: 0;
+  max-width: 38em;
+  color: var(--rz-soft);
+}
+
+/* Team */
+.rz-team {
+  padding-bottom: 56px;
+}
+.rz-team > p {
+  margin: 0 0 20px;
+  color: var(--rz-soft);
+}
+.rz-team ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-team li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #fbf5ea;
+  border: 2px solid var(--rz-line);
+  border-radius: 4px;
+}
+.rz-team li b {
+  font: 400 1.2rem/1.2 var(--f-paper);
+  color: var(--rz-indigo);
+}
+.rz-team li span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--rz-madder);
+}
+
+@media (max-width: 860px) {
+  .rz-quilt {
+    grid-template-columns: 1fr;
+  }
+  .rz-patch.span-2,
+  .rz-patch.span-3,
+  .rz-patch.span-4,
+  .rz-patch.span-6 {
+    grid-column: auto;
+  }
+  .rz-aws-in,
+  .rz-design-cols {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .rz-aws-list > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .rz-feat,
+  .rz-design,
+  .rz-team {
+    padding-top: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-device,
+  .rz-screen,
+  .rz-chapter-body,
+  .rz-chapters-thread {
+    transition: none;
+  }
+}
