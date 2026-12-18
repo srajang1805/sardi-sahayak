@@ -198,6 +198,8 @@ function speakOnPhone(text: string, lang: Lang) {
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
 let player: HTMLAudioElement | null = null
 let playing: string | null = null
+/** Bumped by every new line and every stop: only the latest line may play, so two never overlap. */
+let turn = 0
 
 function getPlayer() {
   if (!player) {
@@ -216,11 +218,16 @@ export function primeVoice() {
   p.play().catch(() => {})
 }
 
-export function stopVoice() {
+function halt() {
   window.speechSynthesis?.cancel()
   player?.pause()
-  playing = null
   setSpeaking(false)
+}
+
+/** Stop speaking now, and drop any line still on its way. */
+export function stopVoice() {
+  turn += 1
+  halt()
 }
 
 // Clips fetched ahead (the greeting), so the call starts without a pause.
@@ -268,9 +275,12 @@ export async function speak(text: string, lang: Lang, file?: string, auto = fals
     speakOnPhone(text, lang)
     return 'played'
   }
+  const mine = ++turn
   try {
     const blob = await clip(text, lang, file)
-    stopVoice()
+    // A newer line (or a stop) came while this one was loading: it is dropped, not played over.
+    if (mine !== turn) return 'played'
+    halt()
     const url = URL.createObjectURL(blob)
     const p = getPlayer()
     const old = playing
@@ -281,6 +291,9 @@ export async function speak(text: string, lang: Lang, file?: string, auto = fals
     return 'played'
   } catch (err) {
     if (auto && err instanceof DOMException && err.name === 'NotAllowedError') return 'blocked'
+    // Cut off by a newer line: that line is speaking, so stay quiet. The phone's own voice is
+    // only for when Sahayak's voice really can't play.
+    if (mine !== turn || (err instanceof DOMException && err.name === 'AbortError')) return 'played'
     speakOnPhone(text, lang)
     return 'played'
   }

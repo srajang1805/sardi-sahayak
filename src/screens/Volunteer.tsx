@@ -4,8 +4,9 @@ import { activeClaim, distanceKm, rescueStatus, walkMinutes, type Status } from 
 import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { Skyline } from '../components/Winter'
+import { FoodPanel, RescuePhoto } from '../components/Care'
 import { Kohra, coldness, thaw } from '../components/Kohra'
-import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, rescueHeadline, useAgo } from '../components/ui'
+import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, placeLabel, rescueHeadline, useAgo } from '../components/ui'
 import { useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
 import { useLang } from '../lib/i18n'
@@ -93,8 +94,7 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
     rang.current = new Set(ids)
     if (fresh.length) {
       const r = state.rescues.find((x) => x.id === fresh[0])
-      const lm = r && landmarkById(r.landmarkId)
-      alerts.ring(t('notifTitle'), lm ? `${lm.name[lang]} ${t('nearArea')}` : t('alertingYou'))
+      alerts.ring(t('notifTitle'), r ? `${placeLabel(r, lang)} ${t('nearArea')}` : t('alertingYou'))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alertKey])
@@ -257,12 +257,14 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
       <div className="paper-body">
         {isMine && st.state === 'claimed' && <span className="stamp" aria-hidden="true">{t('stamped')}</span>}
         <h2 id={`h-${r.id}`} className="paper-title">
-          {isMine || !lm ? rescueHeadline(r, lang) : r.nearKm > 1 ? `${lm.name[lang]} ${t('nearArea')} (${r.nearKm.toFixed(1)} ${t('km')})` : `${lm.name[lang]} ${t('nearArea')}`}
+          {isMine || !lm ? rescueHeadline(r, lang) : r.nearKm > 1 ? `${placeLabel(r, lang)} ${t('nearArea')} (${r.nearKm.toFixed(1)} ${t('km')})` : `${placeLabel(r, lang)} ${t('nearArea')}`}
         </h2>
         <div className="tags">
           {r.medical && <span className="tag tag-medical">{t('medicalTag')}</span>}
           <Urgency level={r.urgency} />
           {r.noBlanket && <span className="tag">{t('noBlanket')}</span>}
+          {r.food && !r.food.givenAt && <span className="tag tag-food">{t('foodNeedTag')}</span>}
+          {r.photoAt && !r.photoGone && <span className="tag tag-photo">{t('photoTag')}</span>}
           {r.reports > 1 && (
             <span className="tag">
               <span className="num">{r.reports}</span> {t('reportsN')}
@@ -286,6 +288,7 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
             <span>{t('heard')}</span>“{r.transcript}”
           </blockquote>
         )}
+        <RescuePhoto r={r} viewer={{ kind: 'volunteer', id: me.id }} />
         {!isMine && isOpen(st) && <p className="paper-note">{t('exactAfterClaim')}</p>}
         {!isMine && st.state === 'claimed' && claimer && <p className="paper-note">{pick(claimer.name)} {t('ev_claimed')}</p>}
         {st.state === 'closed' && r.outcome && (
@@ -349,6 +352,7 @@ function RescueCard({ row, me, state, now }: { row: Row; me: V; state: DemoState
             <p className="paper-note small">{t('releaseHint')}</p>
           </>
         )}
+        <FoodPanel r={r} actor={{ kind: 'volunteer', id: me.id }} state={state} from={me.at} />
         {msg && <p className="paper-error" role="alert">{msg}</p>}
       </div>
     </article>
@@ -362,13 +366,15 @@ function RescueList({ title, rows, me, onPick }: { title: string; rows: Row[]; m
       <h3 className="rlist-title">{title}</h3>
       <ul>
         {rows.map(({ r, st }) => {
-          const lm = landmarkById(r.landmarkId)
           const unseen = isOpen(st) && !r.seenBy.includes(me.id)
           return (
             <li key={r.id}>
               <button className={`rrow rrow-${st.state}${unseen ? ' unseen' : ''}`} onClick={() => onPick(r.id)}>
                 <span className={`rrow-dot dot-${st.state}`} aria-hidden="true" />
-                <span className="rrow-place">{r.claimedBy === me.id ? rescueHeadline(r, lang) : lm?.name[lang]}</span>
+                <span className="rrow-place">
+                  {r.claimedBy === me.id ? rescueHeadline(r, lang) : placeLabel(r, lang)}
+                  {r.food && !r.food.givenAt && !r.closedAt && <span className="tag tag-food rrow-food">{t('foodNeedTag')}</span>}
+                </span>
                 <span className="rrow-state">{st.state === 'closed' && r.outcome ? t(`out_${r.outcome}`) : t(`st_${st.state}`)}</span>
                 <span className="rrow-km num">{distanceKm(me.at, r.exact ?? r.area).toFixed(1)} {t('km')}</span>
               </button>

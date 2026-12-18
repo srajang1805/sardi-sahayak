@@ -2,7 +2,7 @@ import { describe, extract } from './agent'
 import { riskWindow, urgencyFromWindow } from './risk'
 import { activeClaim, alertOrder, distanceKm, nearestShelter } from './escalation'
 import { LANDMARKS } from './seed'
-import type { DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult, Urgency, Viewer } from './types'
+import type { Bilingual, DemoState, GpsFix, Landmark, LatLng, Outcome, Rescue, ReportResult, Urgency, Viewer } from './types'
 
 /**
  * The rescue rules, shared by the server (/api, on Postgres) and the in-browser mock.
@@ -17,14 +17,38 @@ const DELHI_KM = 40
 const DUP_GPS_KM = 0.15
 const DUP_WINDOW_MS = 60 * 60_000
 
-/** What a viewer may see, like the Cedar policy: exact spots only for the claimer and the coordinator. */
+/** Who may see the exact spot, the words and the photo: the coordinator, the volunteer who
+ * claimed the rescue, and the volunteer bringing food. */
+export function canSeeClose(r: Rescue, viewer: Viewer) {
+  if (viewer.kind === 'control') return true
+  return viewer.kind === 'volunteer' && (r.claimedBy === viewer.id || r.food?.by === viewer.id)
+}
+
+/** What a viewer may see, like the Cedar policy. The reporter key never leaves the server. */
 export function redact(r: Rescue, viewer: Viewer): Rescue {
-  if (viewer.kind === 'control') return r
-  if (viewer.kind === 'volunteer' && r.claimedBy === viewer.id) return r
-  return { ...r, exact: null, accuracyM: undefined, transcript: '' }
+  const { reporterKey: _key, ...rest } = r // eslint-disable-line @typescript-eslint/no-unused-vars
+  if (canSeeClose(r, viewer)) return rest
+  return { ...rest, exact: null, accuracyM: undefined, transcript: '' }
+}
+
+const newKey = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+
+export type FoodResult = { ok: true } | { ok: false; by?: string; reason: 'taken' | 'gone' | 'not-allowed' }
+
+/** Who is acting on a rescue: a volunteer by id, the coordinator, or the reporter with their key. */
+export type Actor = { kind: 'volunteer'; id: string } | { kind: 'control' } | { kind: 'reporter'; key: string }
+const actorId = (a: Actor) => (a.kind === 'volunteer' ? a.id : a.kind)
+function allowedOn(r: Rescue, s: DemoState, a: Actor) {
+  if (a.kind === 'reporter') return !!r.reporterKey && r.reporterKey === a.key
+  if (a.kind === 'volunteer') return s.volunteers.some((v) => v.id === a.id)
+  return true
 }
 
 const nearestLandmark = (p: LatLng) => [...LANDMARKS].sort((a, b) => distanceKm(a.at, p) - distanceKm(b.at, p))[0]
+
+/** A place the server found with Amazon Location, for words that name no known landmark. */
+export type FoundPlace = { name: Bilingual; at: LatLng }
 
 /** Decide where the person is from the words and the phone's GPS. */
 function resolvePlace(spoken: Landmark | undefined, gps: GpsFix | null | undefined) {
@@ -41,10 +65,12 @@ function resolvePlace(spoken: Landmark | undefined, gps: GpsFix | null | undefin
   return null
 }
 
-function findDuplicate(s: DemoState, at: LatLng, landmarkId: string, fromGps: boolean, now: number) {
+function findDuplicate(s: DemoState, at: LatLng, landmarkId: string, fromGps: boolean, now: number, placeName?: string) {
   return s.rescues.find((r) => {
     if (r.closedAt || now - r.createdAt > DUP_WINDOW_MS || !r.exact) return false
     if (fromGps && r.source === 'gps') return distanceKm(r.exact, at) <= DUP_GPS_KM
+    // A place found on the map: the same place, said again.
+    if (placeName || r.placeName) return !!placeName && r.placeName?.en === placeName && distanceKm(r.exact, at) <= 0.6
     // Otherwise compare by landmark, but only when both points really are at that landmark.
     const lmAt = LANDMARKS.find((l) => l.id === landmarkId)?.at
     return r.landmarkId === landmarkId && r.nearKm <= 0.5 && (!lmAt || distanceKm(at, lmAt) <= 0.5)
@@ -60,10 +86,12 @@ const returnBlanket = (s: DemoState, volunteerId: string) => {
 export type ClaimResult = { ok: true } | { ok: false; by?: string; reason: 'taken' | 'no-stock' | 'gone' | 'busy' }
 
 export const ops = {
-  report(s: DemoState, now: number, text: string, weather: { tempC: number; windKmh: number }, mode: 'report' | 'bed', gps?: GpsFix | null): ReportResult {
+  report(s: DemoState, now: number, text: string, weather: { tempC: number; windKmh: number }, mode: 'report' | 'bed', gps?: GpsFix | null, found?: FoundPlace | null): ReportResult {
     const { tempC, windKmh } = weather
     const e = extract(text)
-    const place = resolvePlace(e.landmark, gps)
+    // A place from the map stands in for a landmark: named as found, filed under the nearest landmark.
+    const mapped = !e.landmark && found ? { id: nearestLandmark(found.at).id, name: found.name, at: found.at, aliases: [] } : undefined
+    const place = resolvePlace(e.landmark ?? mapped, gps)
     if (!place) {
       const outside = gps && distanceKm(gps, nearestLandmark(gps).at) > DELHI_KM
       const why = outside
@@ -106,7 +134,8 @@ export const ops = {
       const risk = riskWindow({ tempC, windKmh, who: e.who, noBlanket: e.noBlanket, medical: e.medical })
       const urgency = urgencyFromWindow(risk.windowMin, e.medical)
 
-      const dup = findDuplicate(s, exact, lm.id, !!place.exact, now)
+      const placeName = mapped && lm === mapped ? mapped.name : undefined
+      const dup = findDuplicate(s, exact, lm.id, !!place.exact, now, placeName?.en)
       if (dup) {
         dup.reports += 1
         dup.people = Math.max(dup.people, e.people)
@@ -117,6 +146,12 @@ export const ops = {
         const sinceFirst = (now - dup.createdAt) / 60_000
         dup.windowMin = Math.min(dup.windowMin, Math.round(sinceFirst + risk.windowMin))
         if (dup.medical) dup.windowMin = 0
+        // Whoever reports the same person can add a photo or offer food too.
+        dup.reporterKey ??= newKey()
+        if (e.hungry && !dup.food) {
+          dup.food = { askedAt: now, from: 'words' }
+          dup.log.push({ at: now, kind: 'food-asked', by: 'words' })
+        }
         if (place.exact && dup.source !== 'gps') {
           // A GPS report sharpens a landmark-only one.
           dup.exact = exact
@@ -137,6 +172,7 @@ export const ops = {
         escalateFrom: now,
         transcript: text,
         landmarkId: lm.id,
+        placeName,
         exact,
         source: place.exact ? 'gps' : 'landmark',
         accuracyM: place.exact ? Math.round(place.exact.accuracyM) : undefined,
@@ -157,6 +193,8 @@ export const ops = {
         skipped: [],
         plan: [],
         log: [],
+        reporterKey: newKey(),
+        food: e.hungry ? { askedAt: now, from: 'words' } : undefined,
       }
       r.plan = alertOrder(r, s).map((v) => v.id)
       s.rescues.unshift(r)
@@ -172,16 +210,23 @@ export const ops = {
       : gpsIgnored
         ? { hi: ` आपका GPS ${lm.name.hi} से दूर है, इसलिए आपकी बताई जगह इस्तेमाल की।`, en: ` Your GPS is far from ${lm.name.en}, so we used the place you named.` }
         : { hi: '', en: '' }
+    // Step two: a photo, so the volunteer finds the right person quickly. Asked with their consent.
+    const photoAsk = r.photoAt
+        ? { hi: '', en: '' }
+        : {
+            hi: ' अब, उनसे पूछकर, कैमरा बटन से उनकी एक फ़ोटो लीजिए, ताकि स्वयंसेवक उन्हें पहचानकर जल्दी ढूँढ सकें। फ़ोटो Amazon AWS पर सुरक्षित रहती है, और सिर्फ़ मदद करने वाली टीम ही उसे देख सकती है।',
+            en: ' Now, with their permission, take a photo of them with the camera button, so the volunteer can recognise them and find them quickly. The photo is kept secure on Amazon AWS, and only the team helping them can see it.',
+          }
     const reply = result.duplicate
       ? {
-          hi: `${pre.hi}धन्यवाद। ${where.hi} यह पहले से रिपोर्ट हो चुका है (${r.id}), मदद का इंतज़ाम हो रहा है।${gpsNote.hi}`,
-          en: `${pre.en}Thank you. This was already reported ${where.en} (${r.id}), and help is being arranged.${gpsNote.en}`,
+          hi: `${pre.hi}धन्यवाद। ${where.hi} यह पहले से रिपोर्ट हो चुका है (${r.id}), मदद का इंतज़ाम हो रहा है।${gpsNote.hi}${photoAsk.hi}`,
+          en: `${pre.en}Thank you. This was already reported ${where.en} (${r.id}), and help is being arranged.${gpsNote.en}${photoAsk.en}`,
         }
       : {
-          hi: `${pre.hi}धन्यवाद। ${where.hi} ${describe(e, 'hi', true)} के लिए मदद भेज रहे हैं। पास के स्वयंसेवक को खबर दी गई है।${gpsNote.hi}`,
-          en: `${pre.en}Thank you. We're sending help for ${describe(e, 'en')} ${where.en}. The nearest volunteer has been alerted.${gpsNote.en}`,
+          hi: `${pre.hi}धन्यवाद। ${where.hi} ${describe(e, 'hi', true)} के लिए मदद भेज रहे हैं। पास के स्वयंसेवक को खबर दी गई है।${gpsNote.hi}${photoAsk.hi}`,
+          en: `${pre.en}Thank you. We're sending help for ${describe(e, 'en')} ${where.en}. The nearest volunteer has been alerted.${gpsNote.en}${photoAsk.en}`,
         }
-    return { ok: true, rescue: r, reply, medical: e.medical, duplicateOf: result.duplicate ? r.id : undefined, gpsIgnored }
+    return { ok: true, rescue: r, reply, medical: e.medical, duplicateOf: result.duplicate ? r.id : undefined, gpsIgnored, key: r.reporterKey }
   },
 
   /** Exactly one claim wins; the loser learns who got it. The coordinator can assign on a volunteer's behalf. */
@@ -235,10 +280,60 @@ export const ops = {
       r.shelterId = sh?.id
     }
     r.closedAt = now
+    // The photo was only for finding them: it is deleted with the rescue's close.
+    if (r.photoAt) r.photoGone = true
     r.outcome = outcome
     r.closedBy = actor
     r.changedAt = now
     r.log.push({ at: now, kind: 'closed', by: actor, outcome })
+    return true
+  },
+
+  /** The reporter added a photo of the person (the image itself is stored beside the rescue). */
+  addPhoto(s: DemoState, now: number, rescueId: string, key: string) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt || !allowedOn(r, s, { kind: 'reporter', key })) return false
+    r.photoAt = now
+    r.photoGone = false
+    r.changedAt = now
+    r.log.push({ at: now, kind: 'photo' })
+    return true
+  },
+
+  /** "They need food too": from the reporter, a volunteer or the coordinator. */
+  askFood(s: DemoState, now: number, rescueId: string, a: Actor) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt || !allowedOn(r, s, a)) return false
+    if (r.food) return true
+    r.food = { askedAt: now, from: actorId(a) }
+    r.changedAt = now
+    r.log.push({ at: now, kind: 'food-asked', by: actorId(a) })
+    return true
+  },
+
+  /** "I'll bring food": one person at a time. Offering also says food is needed. */
+  offerFood(s: DemoState, now: number, rescueId: string, a: Actor): FoodResult {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r || r.closedAt) return { ok: false, reason: 'gone' }
+    if (a.kind === 'control' || !allowedOn(r, s, a)) return { ok: false, reason: 'not-allowed' }
+    const by = actorId(a)
+    if (r.food?.by && r.food.by !== by && !r.food.givenAt) return { ok: false, reason: 'taken', by: r.food.by }
+    r.food = { ...(r.food ?? { askedAt: now, from: by }), by, byAt: now, givenAt: undefined }
+    r.changedAt = now
+    r.log.push({ at: now, kind: 'food-offered', by })
+    return { ok: true }
+  },
+
+  /** Food handed over: by whoever brought it, the claiming volunteer or the coordinator. */
+  foodGiven(s: DemoState, now: number, rescueId: string, a: Actor) {
+    const r = s.rescues.find((x) => x.id === rescueId)
+    if (!r?.food || r.food.givenAt || !allowedOn(r, s, a)) return false
+    const who = actorId(a)
+    if (a.kind !== 'control' && r.food.by !== who && r.claimedBy !== who) return false
+    r.food.givenAt = now
+    r.food.by ??= who
+    r.changedAt = now
+    r.log.push({ at: now, kind: 'food-given', by: who })
     return true
   },
 

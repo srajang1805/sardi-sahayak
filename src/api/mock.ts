@@ -1,4 +1,4 @@
-import { ops, redact, type ClaimResult } from './core'
+import { canSeeClose, ops, redact, type Actor, type ClaimResult, type FoodResult } from './core'
 import { LANDMARKS, seedState } from './seed'
 import type { DemoState, GpsFix, Outcome, ReportResult, Viewer } from './types'
 
@@ -64,7 +64,14 @@ export interface Api {
   setColdNight(on: boolean): Promise<void>
   setStep(ms: number): Promise<void>
   reset(): Promise<void>
+  /** The reporter's photo, as base64 JPEG, with the key their report returned. */
+  addPhoto(rescueId: string, key: string, jpegBase64: string): Promise<boolean>
+  /** A URL to show the photo, for a viewer allowed to see it; null when there is none. */
+  photoUrl(rescueId: string, viewer: Viewer): Promise<string | null>
+  food(rescueId: string, action: 'ask' | 'offer' | 'given', actor: Actor): Promise<boolean | FoodResult>
 }
+
+const photoKey = (id: string) => `sardi-sahayak:photo:${id}`
 
 export const mockApi: Api = {
   subscribe(fn) {
@@ -79,13 +86,31 @@ export const mockApi: Api = {
   report: (text, weather, mode, gps) => run((s, now) => ops.report(s, now, text, weather, mode, gps), 700),
   claim: (id, v, by = 'self') => run((s, now) => ops.claim(s, now, id, v, by), 250),
   release: (id, actor) => run((s, now) => ops.release(s, now, id, actor), 200),
-  close: (id, actor, outcome) => run((s, now) => ops.close(s, now, id, actor, outcome), 200),
+  close: (id, actor, outcome) =>
+    run((s, now) => ops.close(s, now, id, actor, outcome), 200).then((ok) => {
+      if (ok) localStorage.removeItem(photoKey(id))
+      return ok
+    }),
   setDuty: (v, on) => run((s, now) => ops.setDuty(s, now, v, on)),
   updatePosition: (v, fix) => run((s, now) => ops.updatePosition(s, now, v, fix)),
   markSeen: (id, v) => run((s, now) => ops.markSeen(s, now, id, v)),
   setColdNight: (on) => run((s, now) => ops.setColdNight(s, now, on)),
   setStep: (ms) => run((s, now) => ops.setStep(s, now, ms)),
-  reset: async () => save(seedState()),
+  reset: async () => {
+    Object.keys(localStorage).filter((k) => k.startsWith('sardi-sahayak:photo:')).forEach((k) => localStorage.removeItem(k))
+    save(seedState())
+  },
+  addPhoto: async (id, key, jpeg) => {
+    const ok = await run((s, now) => ops.addPhoto(s, now, id, key))
+    if (ok) localStorage.setItem(photoKey(id), `data:image/jpeg;base64,${jpeg}`)
+    return ok
+  },
+  photoUrl: async (id, viewer) => {
+    const r = load().rescues.find((x) => x.id === id)
+    return r && canSeeClose(r, viewer) ? localStorage.getItem(photoKey(id)) : null
+  },
+  food: (id, action, actor) =>
+    run((s, now) => (action === 'ask' ? ops.askFood(s, now, id, actor) : action === 'offer' ? ops.offerFood(s, now, id, actor) : ops.foodGiven(s, now, id, actor)), 200),
 }
 
 export const landmarkById = (id: string) => LANDMARKS.find((l) => l.id === id)

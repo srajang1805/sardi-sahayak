@@ -191,6 +191,73 @@ export const STRINGS = {
   mapNote: { hi: 'सांकेतिक नक्शा', en: 'Schematic map' },
   people: { hi: 'लोग', en: 'people' },
   heard: { hi: 'सुना गया', en: 'Heard' },
+
+  // photo of the person
+  photoTitle: { hi: 'उनकी फ़ोटो', en: 'Photo of them' },
+  photoTake: { hi: 'फ़ोटो लें', en: 'Take a photo' },
+  photoTakeSub: { hi: 'पहचान के लिए · पहले उनसे पूछें · सिर्फ़ मदद करने वाली टीम देखेगी', en: 'To recognise them · ask them first · only the helping team sees it' },
+  photoSkip: { hi: 'अभी फ़ोटो नहीं ले सकते', en: "Can't take a photo now" },
+  step: { hi: 'कदम', en: 'Step' },
+
+  // Sahayak's lines after the report: photo, then food
+  saidPhotoThanks: { hi: 'फ़ोटो मिल गई, धन्यवाद। इससे स्वयंसेवक उन्हें जल्दी पहचान लेंगे।', en: 'Got the photo, thank you. It will help the volunteer recognise them quickly.' },
+  saidPhotoSkipped: { hi: 'कोई बात नहीं। स्वयंसेवक आपकी बताई जगह से उन्हें ढूँढ लेंगे।', en: "That's alright. The volunteer will find them from the place you described." },
+  saidFoodQ: { hi: 'एक आख़िरी बात: क्या उन्हें खाना भी चाहिए?', en: 'One last thing: do they need food too?' },
+  saidFoodQHungry: {
+    hi: 'उन्हें खाना भी चाहिए, यह दर्ज कर लिया है। क्या आपके पास कुछ खाना है, या स्वयंसेवक से मँगवा दें?',
+    en: "I've noted they need food too. Do you have some food with you, or shall we ask a volunteer to bring some?",
+  },
+  saidFoodMine: {
+    hi: 'बहुत अच्छा, धन्यवाद। आप उन्हें खाना दे दीजिए, और देने के बाद नीचे "खाना दे दिया" दबा दीजिए। कंबल लेकर स्वयंसेवक आ रहे हैं।',
+    en: 'That\'s kind, thank you. Please give them the food, then tap "Food given" below. A volunteer is on the way with a blanket.',
+  },
+  saidFoodVolunteer: {
+    hi: 'ठीक है, खाने की ज़रूरत स्वयंसेवकों को बता दी है, कोई भी खाना लेकर आ सकता है। नीचे आप देख सकते हैं कि मदद कहाँ तक पहुँची।',
+    en: "Okay, I've told the volunteers they need food; any of them can bring it. You can follow the help below.",
+  },
+  saidFoodNone: {
+    hi: 'ठीक है। कंबल लेकर स्वयंसेवक जल्द पहुँचेंगे। नीचे आप देख सकते हैं कि मदद कहाँ तक पहुँची। मदद करने के लिए धन्यवाद।',
+    en: 'Okay. A volunteer will be there soon with a blanket. You can follow the help below. Thank you for helping.',
+  },
+  foodChoiceVolunteer: { hi: 'स्वयंसेवक से मँगवाएँ', en: 'Ask a volunteer' },
+  foodChoiceVolunteerSub: { hi: 'पास के स्वयंसेवक खाना ले आएँगे', en: 'A nearby volunteer brings food' },
+  foodChoiceNone: { hi: 'खाना नहीं चाहिए', en: "They don't need food" },
+  photoRetake: { hi: 'दूसरी फ़ोटो लें', en: 'Take another' },
+  photoConsent: {
+    hi: 'पहले उनसे पूछ लें। फ़ोटो सिर्फ़ जाने वाला स्वयंसेवक और कंट्रोल रूम देखेंगे, और बचाव पूरा होते ही मिटा दी जाएगी।',
+    en: 'Ask them first. Only the volunteer going and the control room will see it, and it is deleted once the rescue is done.',
+  },
+  photoSending: { hi: 'भेज रहे हैं…', en: 'Sending…' },
+  photoSent: { hi: 'फ़ोटो भेज दी गई', en: 'Photo sent' },
+  photoFailed: { hi: 'फ़ोटो नहीं गई। फिर से कोशिश करें।', en: "The photo didn't go through. Try again." },
+  photoTag: { hi: 'फ़ोटो है', en: 'Photo' },
+  photoAfterClaim: { hi: 'फ़ोटो लेने के बाद दिखेगी', en: 'Photo shows after you claim' },
+  photoGone: { hi: 'बचाव पूरा होने पर फ़ोटो मिटा दी गई', en: 'Photo deleted when the rescue closed' },
+  photoNone: { hi: 'अभी फ़ोटो नहीं है', en: 'No photo yet' },
+  photoAlt: { hi: 'रिपोर्ट करने वाले की भेजी फ़ोटो', en: 'Photo sent by the reporter' },
+
+  // food
+  foodTitle: { hi: 'खाना', en: 'Food' },
+  foodNeedTag: { hi: 'खाना चाहिए', en: 'Needs food' },
+  foodAsk: { hi: 'इन्हें खाना भी चाहिए', en: 'They need food too' },
+  foodIHave: { hi: 'मेरे पास खाना है', en: 'I have food' },
+  foodIHaveSub: { hi: 'आप खुद दे दें, बचा हुआ घर का खाना भी चलेगा', en: 'Give it yourself; leftover home food is fine' },
+  foodBring: { hi: 'खाना मेरे ज़िम्मे', en: "I'll bring food" },
+  foodBringSub: { hi: 'बचा हुआ या घर का खाना भी चलेगा', en: 'Leftover or home food is fine' },
+  foodAsked: { hi: 'खाने की ज़रूरत स्वयंसेवकों को दिख रही है। कोई भी खाना ला सकता है।', en: 'Volunteers can see they need food. Anyone can bring it.' },
+  foodByYou: { hi: 'खाना आप दे रहे हैं', en: "You're giving food" },
+  foodByReporter: { hi: 'रिपोर्ट करने वाले खुद खाना दे रहे हैं', en: 'The reporter is giving food' },
+  foodBringing: { hi: 'खाना ला रहे हैं', en: 'is bringing food' },
+  foodGivenBtn: { hi: 'खाना दे दिया', en: 'Food given' },
+  foodGiven: { hi: 'खाना पहुँच गया', en: 'Food delivered' },
+  foodTaken: { hi: 'कोई और पहले से खाना ला रहे हैं', en: 'Someone else is already bringing food' },
+  foodNav: { hi: 'वहाँ का रास्ता', en: 'Route there' },
+  ev_photo: { hi: 'रिपोर्ट करने वाले ने फ़ोटो भेजी', en: 'Reporter sent a photo' },
+  ev_foodAsked: { hi: 'खाने की ज़रूरत बताई', en: 'Food needed' },
+  ev_foodOffered: { hi: 'खाना ला रहे हैं', en: 'bringing food' },
+  ev_foodGiven: { hi: 'खाना दिया', en: 'Food given' },
+  by_reporter: { hi: 'रिपोर्ट करने वाले', en: 'The reporter' },
+  by_words: { hi: 'रिपोर्ट में बताया', en: 'Said in the report' },
 } satisfies Record<string, Bilingual>
 
 export type StringKey = keyof typeof STRINGS

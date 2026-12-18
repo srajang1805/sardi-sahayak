@@ -7,8 +7,8 @@ import type { Bilingual } from './types'
  */
 export const GREETINGS: Record<'report' | 'bed', Bilingual> = {
   report: {
-    hi: 'नमस्ते, आप सर्दी सहायक से बात कर रहे हैं, दिल्ली की ठंडी रातों की हेल्पलाइन। अगर आपने किसी को ठंड में बाहर सोते देखा है, तो नीचे का बटन दबाकर रखिए और बताइए: वो कहाँ हैं, कितने लोग हैं, और क्या उनके पास कंबल है। हम पास के स्वयंसेवक को तुरंत खबर देंगे। आपका नाम या नंबर किसी को नहीं दिखेगा। अगर किसी की हालत गंभीर है, तो पहले 112 पर कॉल कीजिए।',
-    en: "Hello, you've reached Sardi Sahayak, the helpline for Delhi's cold nights. If you've seen someone sleeping out in the cold, hold the button below and tell me where they are, how many people there are, and whether they have a blanket. We'll alert the nearest volunteer right away. Nobody sees your name or number. If someone is seriously unwell, call 112 first.",
+    hi: 'नमस्ते, आप सर्दी सहायक से बात कर रहे हैं, दिल्ली की ठंडी रातों की हेल्पलाइन। अगर आपने किसी को ठंड में बाहर सोते देखा है, तो नीचे का बटन दबाकर रखिए और बताइए: वो कहाँ हैं, कितने लोग हैं, और क्या उनके पास कंबल है। अगर आप उनके पास ही हैं, तो "सही जगह भेजें" बटन दबाकर उनकी सही GPS जगह भी भेज सकते हैं। हम पास के स्वयंसेवक को तुरंत खबर देंगे। आपका नाम या नंबर किसी को नहीं दिखेगा। अगर किसी की हालत गंभीर है, तो पहले 112 पर कॉल कीजिए।',
+    en: "Hello, you've reached Sardi Sahayak, the helpline for Delhi's cold nights. If you've seen someone sleeping out in the cold, hold the button below and tell me where they are, how many people there are, and whether they have a blanket. If you're right next to them, you can also tap 'Send exact location' to share their exact GPS spot. We'll alert the nearest volunteer right away. Nobody sees your name or number. If someone is seriously unwell, call 112 first.",
   },
   bed: {
     hi: 'नमस्ते, आप सर्दी सहायक से बात कर रहे हैं, दिल्ली की ठंडी रातों की हेल्पलाइन। अगर आपको आज रात सोने की जगह चाहिए, तो नीचे का बटन दबाकर रखिए और बताइए कि आप अभी कहाँ हैं। हम आपको सबसे पास का रैन बसेरा और वहाँ तक का रास्ता बताएँगे।',

@@ -1,4 +1,4 @@
-import { LANDMARKS } from './seed'
+import { findLandmark } from './places'
 import type { Landmark, Who } from './types'
 
 /**
@@ -15,6 +15,8 @@ export interface Extracted {
   noBlanket: boolean
   /** Words that point to a medical emergency rather than just cold. */
   medical: boolean
+  /** The reporter said they are hungry or have had nothing to eat. */
+  hungry: boolean
 }
 
 const has = (t: string, words: string[]) => words.some((w) => t.includes(w))
@@ -45,9 +47,14 @@ const EMERGENCY = [
   'mar gaya', 'मर गया', 'dead', 'seizure', 'daura', 'दौरा', 'जवाब नहीं दे', 'jawab nahi de',
 ]
 
+const HUNGRY = [
+  'bhookh', 'bhook', 'bhukh', 'bhukhe', 'bhooke', 'भूख', 'भूखे', 'भूखा', 'भूखी', 'khana nahi', 'khana nahin', 'खाना नहीं', 'कुछ खाया नहीं',
+  'kuch khaya nahi', 'khana chahiye', 'खाना चाहिए', 'hungry', 'no food', 'need food', 'nothing to eat',
+]
+
 export function extract(raw: string): Extracted {
   const t = ` ${raw.toLowerCase().replace(/[।,.!?]/g, ' ')} `
-  const landmark = LANDMARKS.find((l) => l.aliases.some((a) => t.includes(a.toLowerCase())))
+  const landmark = findLandmark(raw)
 
   const tokens = t.split(/\s+/).filter(Boolean)
   // Add up every counted group: "do bachche aur ek aadmi" is 3, with 2 of them children.
@@ -84,7 +91,9 @@ export function extract(raw: string): Extracted {
   const noBlanket = has(t, ['kambal nahi', 'kambal nahin', 'कंबल नहीं', 'कम्बल नहीं', 'bina kambal', 'बिना कंबल', 'no blanket', 'without blanket'])
   const medical = has(t, EMERGENCY)
 
-  return { landmark, people, children: Math.min(children, people), who, noBlanket, medical }
+  const hungry = has(t, HUNGRY)
+
+  return { landmark, people, children: Math.min(children, people), who, noBlanket, medical, hungry }
 }
 
 // Hindi nouns change for more than one (1 बच्चा, 3 बच्चे), and again before के लिए, के पास

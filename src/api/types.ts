@@ -15,9 +15,22 @@ export type Outcome = 'blanket' | 'shelter' | 'medical' | 'not-found' | 'decline
 /** Things that happened to a rescue that can't be derived from timestamps. */
 export interface LogEntry {
   at: number
-  kind: 'report' | 'claimed' | 'assigned' | 'released' | 'closed'
+  kind: 'report' | 'claimed' | 'assigned' | 'released' | 'closed' | 'photo' | 'food-asked' | 'food-offered' | 'food-given'
   by?: string
   outcome?: Outcome
+}
+
+/**
+ * Food for the people in a rescue. Anyone can ask for it; one person brings it: an on-duty
+ * volunteer (by id), or the reporter themself ('reporter'), often with leftover home food.
+ */
+export interface Food {
+  askedAt: number
+  /** Who said they need food: the reporter's own words, a button, a volunteer or the coordinator. */
+  from: 'words' | 'reporter' | 'control' | string
+  by?: string
+  byAt?: number
+  givenAt?: number
 }
 
 export interface Landmark {
@@ -38,6 +51,8 @@ export interface Rescue {
   source: 'gps' | 'landmark'
   /** GPS accuracy radius in metres, when source is gps. */
   accuracyM?: number
+  /** The place's name when it came from the map search (Amazon Location), not the landmark list. */
+  placeName?: Bilingual
   /** Distance from the exact point to the landmark used to name it. */
   nearKm: number
   /** Rounded to roughly 1 km so unclaimed rescues never reveal where a person sleeps. */
@@ -72,6 +87,16 @@ export interface Rescue {
   plan: string[]
   log: LogEntry[]
   shelterId?: string
+  /**
+   * The reporter's secret for this rescue: only the phone that reported it can add a photo or
+   * offer food as the reporter. The server never sends it to anyone else.
+   */
+  reporterKey?: string
+  /** When the reporter's photo of the person was added. Only the volunteer going and the coordinator see it. */
+  photoAt?: number
+  /** The photo was deleted when the rescue closed. */
+  photoGone?: boolean
+  food?: Food
   /** Volunteer ids who have opened this rescue since its last change (gate-board highlight). */
   seenBy: string[]
   changedAt: number
@@ -124,6 +149,8 @@ export interface ReportResult {
   duplicateOf?: string
   /** The phone's GPS was far from the place they named, so the named place was used. */
   gpsIgnored?: boolean
+  /** The rescue's reporter key, returned only to the phone that reported. */
+  key?: string
 }
 
 export interface DemoState {

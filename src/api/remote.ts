@@ -1,4 +1,4 @@
-import type { ClaimResult } from './core'
+import type { Actor, ClaimResult, FoodResult } from './core'
 import type { Api } from './mock'
 import { DEMO_STEP_MS } from './seed'
 import type { DemoState, Viewer } from './types'
@@ -116,6 +116,19 @@ export const remoteApi: Api & { pin: { state(): 'ok' | 'ask' | 'wrong'; set(pin:
   setColdNight: (coldNight) => act('night', { coldNight }),
   setStep: (stepMs) => act('night', { stepMs }),
   reset: () => act('reset', {}),
+  addPhoto: (id, key, image) => act<{ ok: boolean }>('photo', { id, key, image }).then((r) => r.ok, () => false),
+  async photoUrl(id, viewer) {
+    const res = await fetch(`/api/photo/${encodeURIComponent(id)}?viewer=${encodeURIComponent(viewerKey(viewer))}`, { headers: headers() })
+    if (!res.ok) return null
+    return URL.createObjectURL(await res.blob())
+  },
+  food: (id, action, actor: Actor) =>
+    act<boolean | FoodResult>('food', {
+      id,
+      action,
+      actor: actor.kind === 'volunteer' ? actor.id : actor.kind,
+      key: actor.kind === 'reporter' ? actor.key : undefined,
+    }),
   pin: {
     state: () => pinState,
     set(pin: string) {

@@ -2800,3 +2800,220 @@ body::after {
     box-shadow: 0 0 0 22px rgb(217 162 58 / 0.04);
   }
 }
+
+/* Photo and food on a rescue card: a stitched pocket inside the paper. */
+.care {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+  padding: var(--s3);
+  border: 2px dashed rgb(42 33 24 / 0.3);
+  border-radius: 4px;
+  background: rgb(255 250 240 / 0.55);
+}
+.care.is-done {
+  border-style: solid;
+  border-color: rgb(42 33 24 / 0.15);
+}
+.care-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 700 16px/1.2 var(--f-ui);
+  color: var(--ink);
+}
+.care-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 14px;
+  color: #2f5a3a;
+}
+.care-note {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.care-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.care-img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--paper-2);
+}
+.care-img-wait {
+  height: 180px;
+}
+.care-actions {
+  display: grid;
+  gap: var(--s2);
+}
+.care-btn {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--s3);
+  min-height: 52px;
+  text-align: left;
+}
+.care-btn > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.15;
+}
+.btn-lamp.care-btn .btn-sub {
+  color: var(--ink-2);
+}
+.btn-food {
+  background: #3d6b47;
+  color: var(--flame);
+  outline: var(--stitch);
+  outline-offset: -6px;
+}
+.btn-food:hover:not(:disabled) {
+  background: #345d3d;
+}
+.btn-food .btn-sub {
+  color: #e8dcb8;
+}
+.tag-food {
+  background: #3d6b47;
+  border-color: #3d6b47;
+  color: var(--flame);
+}
+.tag-photo {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--flame);
+}
+.rrow-food {
+  margin-left: 6px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+/* Step two, always under the mic: the camera. Quieter than the mic, but always there. */
+.camerabtn {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--s3);
+  background: var(--night-2);
+  border: 2px solid var(--glow);
+  border-radius: 4px;
+  color: var(--flame);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+.camerabtn:hover:not(:disabled) {
+  background: var(--ash);
+}
+.camerabtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.camerabtn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.camerabtn-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  background: var(--glow);
+  color: var(--ink);
+  border-radius: 4px;
+}
+.camerabtn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font: 700 17px/1.2 var(--f-ui);
+}
+.camerabtn-sub {
+  font: 500 13px/1.3 var(--f-pixel);
+  color: var(--soft);
+}
+.bubble-photo img {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+.bubble-photo figcaption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+/* The call's steps: one set of controls at a time, each easing in as Sahayak moves on. */
+.step-panel {
+  display: grid;
+  gap: var(--s2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step-panel {
+    animation: step-in 260ms var(--ease-out);
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.step-label {
+  font: 600 13px/1 var(--f-ui);
+  letter-spacing: 0.04em;
+  color: var(--glow);
+}
+.step-skip {
+  justify-self: center;
+}
+.camerabtn-big {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s3);
+  min-height: clamp(150px, 26dvh, 220px);
+  border-width: 4px;
+  text-align: center;
+}
+.camerabtn-big .camerabtn-icon {
+  width: 80px;
+  height: 80px;
+}
+.camerabtn-big .camerabtn-text {
+  align-items: center;
+  font-size: 20px;
+}
+.btn-ghost-night {
+  background: none;
+  border: 2px solid var(--ash-2);
+  color: var(--flame);
+  justify-content: center;
+}
+.btn-ghost-night:hover:not(:disabled) {
+  border-color: var(--soft);
+}
+.speak .btn-claim.care-btn .btn-sub {
+  color: var(--glow);
+}

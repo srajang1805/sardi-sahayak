@@ -8,11 +8,18 @@ import { STRINGS, useLang } from '../lib/i18n'
 import { textHash } from '../api/greetings'
 import RECORDED from '../api/greeting-audio.json'
 import { Breath, Skyline } from '../components/Winter'
+import { CameraButton, FoodPanel } from '../components/Care'
 import { NavButton, PixelIcon, RiskMeter, StateBand, TopBar, fmtClock, rescueHeadline } from '../components/ui'
 
-type Turn = { who: 'you'; text: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean; greeting?: boolean }
+type Turn = { who: 'you'; text: string; photo?: string } | { who: 'sahayak'; text: Bilingual; medical?: boolean; greeting?: boolean }
 type Mode = 'report' | 'bed'
+/** The call, one step at a time: say what you saw, send a photo, answer about food, then follow the help. */
+type Step = 'speak' | 'photo' | 'food' | 'done'
+type FoodChoice = 'mine' | 'volunteer' | 'none'
+const MY_STEP = 'sardi-sahayak:my-report-step'
 const MY_KEY = 'sardi-sahayak:my-report'
+/** The rescue's reporter key: lets this phone add a photo and offer food. */
+const MY_RKEY = 'sardi-sahayak:my-report-key'
 const VIEWER = { kind: 'reporter' } as const
 const NO_RESCUES: never[] = []
 const CONNECT_MAX_MS = 6000
@@ -29,6 +36,14 @@ export function Reporter() {
   const [draft, setDraft] = useState('')
   const [myId, setMyId] = useState<string | null>(() => sessionStorage.getItem(MY_KEY))
   const [shelter, setShelter] = useState<Shelter | null>(null)
+  const [step, setStepState] = useState<Step>(() => (sessionStorage.getItem(MY_STEP) as Step) || (sessionStorage.getItem(MY_KEY) ? 'done' : 'speak'))
+  const setStep = (x: Step) => {
+    sessionStorage.setItem(MY_STEP, x)
+    setStepState(x)
+  }
+  const [photoStatus, setPhotoStatus] = useState<'sending' | 'sent' | 'failed' | null>(null)
+  /** The reporter said the person is hungry: the food question changes. */
+  const [hungry, setHungry] = useState(false)
   const listEnd = useRef<HTMLDivElement>(null)
   const held = useRef(false)
   const speaking = useSpeaking()
@@ -109,14 +124,69 @@ export function Reporter() {
     const gps = geo.status === 'ok' || geo.status === 'asking' ? await geo.current(4000) : null
     const res: ReportResult = await api.report(clean, { tempC: temp.c, windKmh: temp.windKmh }, mode, gps)
     setBusy(false)
-    setTurns((x) => [...x, { who: 'sahayak', text: res.reply, medical: res.medical }])
-    speak(res.reply[lang], lang)
+    // When this person already has a photo, the food question is part of the same reply.
+    const next: Step | null = res.rescue && mode === 'report' ? (!res.rescue.photoAt ? 'photo' : !res.rescue.food?.by ? 'food' : 'done') : null
+    const reply = next === 'food' ? join(res.reply, foodQuestion(!!res.rescue?.food)) : res.reply
+    setTurns((x) => [...x, { who: 'sahayak', text: reply, medical: res.medical }])
+    speak(reply[lang], lang)
     if (res.rescue) {
       sessionStorage.setItem(MY_KEY, res.rescue.id)
+      if (res.key) sessionStorage.setItem(MY_RKEY, res.key)
       setMyId(res.rescue.id)
       setShelter(null)
+      setHungry(!!res.rescue.food)
+      if (next) setStep(next)
     }
     if (res.shelter) setShelter(res.shelter)
+  }
+
+  /** Sahayak says something: shown and spoken. */
+  function say(text: Bilingual) {
+    setTurns((x) => [...x, { who: 'sahayak', text }])
+    speak(text[lang], lang)
+  }
+  const join = (a: Bilingual, b: Bilingual): Bilingual => ({ hi: `${a.hi} ${b.hi}`.trim(), en: `${a.en} ${b.en}`.trim() })
+  const foodQuestion = (h: boolean) => (h ? STRINGS.saidFoodQHungry : STRINGS.saidFoodQ)
+
+  function askFood(h: boolean, before: Bilingual = { hi: '', en: '' }) {
+    setStep('food')
+    say(join(before, foodQuestion(h)))
+  }
+
+  // Load the next lines' voice while the caller is busy, so Sahayak answers without a pause.
+  useEffect(() => {
+    const lines =
+      step === 'photo'
+        ? [join(STRINGS.saidPhotoThanks, foodQuestion(hungry)), join(STRINGS.saidPhotoSkipped, foodQuestion(hungry))]
+        : step === 'food'
+          ? [STRINGS.saidFoodMine, STRINGS.saidFoodVolunteer, STRINGS.saidFoodNone]
+          : []
+    lines.forEach((l) => preloadSpeech(l[lang], lang))
+  }, [step, hungry, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function onPhoto(jpeg: string) {
+    const key = sessionStorage.getItem(MY_RKEY)
+    if (!myId || !key) return
+    setTurns((x) => [...x, { who: 'you', text: '', photo: `data:image/jpeg;base64,${jpeg}` }])
+    setPhotoStatus('sending')
+    const ok = await api.addPhoto(myId, key, jpeg)
+    setPhotoStatus(ok ? 'sent' : 'failed')
+    if (ok) askFood(hungry, STRINGS.saidPhotoThanks)
+  }
+  function skipPhoto() {
+    primeVoice()
+    setTurns((x) => [...x, { who: 'you', text: t('photoSkip') }])
+    askFood(hungry, STRINGS.saidPhotoSkipped)
+  }
+  async function chooseFood(c: FoodChoice) {
+    primeVoice()
+    const key = sessionStorage.getItem(MY_RKEY)
+    const label = c === 'mine' ? t('foodIHave') : c === 'volunteer' ? t('foodChoiceVolunteer') : t('foodChoiceNone')
+    setTurns((x) => [...x, { who: 'you', text: label }])
+    setStep('done')
+    if (myId && key && c === 'mine') await api.food(myId, 'offer', { kind: 'reporter', key })
+    if (myId && key && c === 'volunteer') await api.food(myId, 'ask', { kind: 'reporter', key })
+    say(c === 'mine' ? STRINGS.saidFoodMine : c === 'volunteer' ? STRINGS.saidFoodVolunteer : STRINGS.saidFoodNone)
   }
 
   async function begin() {
@@ -139,6 +209,11 @@ export function Reporter() {
   }
   function startOver() {
     sessionStorage.removeItem(MY_KEY)
+    sessionStorage.removeItem(MY_RKEY)
+    sessionStorage.removeItem(MY_STEP)
+    setStepState('speak')
+    setPhotoStatus(null)
+    setHungry(false)
     setMyId(null)
     setShelter(null)
     greet(mode)
@@ -188,10 +263,26 @@ export function Reporter() {
         {turns.length === 0 && !myId && !geo.fix && <Skyline className="sky-talk" />}
         {turns.map((turn, i) =>
           turn.who === 'you' ? (
-            <div key={i} className="bubble bubble-you">
-              <span className="bubble-who">{t('you')}</span>
-              <p>{turn.text}</p>
-            </div>
+            turn.photo ? (
+              <figure key={i} className="bubble bubble-you bubble-photo">
+                <span className="bubble-who">{t('you')}</span>
+                <img src={turn.photo} alt={t('photoAlt')} />
+                <figcaption>
+                  {photoStatus === 'sending' && t('photoSending')}
+                  {photoStatus === 'sent' && (
+                    <>
+                      <PixelIcon name="check" size={12} /> {t('photoSent')}
+                    </>
+                  )}
+                  {photoStatus === 'failed' && t('photoFailed')}
+                </figcaption>
+              </figure>
+            ) : (
+              <div key={i} className="bubble bubble-you">
+                <span className="bubble-who">{t('you')}</span>
+                <p>{turn.text}</p>
+              </div>
+            )
           ) : (
             <div key={i} className="bubble-group">
             <div className="bubble bubble-sahayak">
@@ -235,13 +326,15 @@ export function Reporter() {
           </div>
         )}
         {busy && <div className="bubble bubble-sahayak bubble-wait" aria-label={t('thinking')}><i /><i /><i /></div>}
-        {myId && <MyRescue id={myId} />}
+        {myId && (step === 'done' || mode === 'bed') && <MyRescue id={myId} />}
         {shelter && <ShelterCard shelter={shelter} />}
         <div ref={listEnd} />
       </main>
 
       <footer className="speak">
         {errorText && <p className="speak-error" role="status">{errorText}</p>}
+        {(step === 'speak' || mode === 'bed') && (
+          <div className="step-panel" key="speak">
         <button
           type="button"
           className={`loc loc-${geo.status}`}
@@ -295,8 +388,51 @@ export function Reporter() {
             <span className="holdbtn-label">{micLabel}</span>
           </button>
         )}
+          </div>
+        )}
+        {step === 'photo' && mode === 'report' && (
+          <div className="step-panel" key="photo">
+            <p className="step-label">
+              {t('step')} 2/3 · {t('photoTitle')}
+            </p>
+            <CameraButton
+              big
+              onPhoto={onPhoto}
+              busy={photoStatus === 'sending'}
+              label={photoStatus === 'failed' ? t('photoRetake') : t('photoTake')}
+              sub={t('photoTakeSub')}
+            />
+            <button type="button" className="linkbtn step-skip" onClick={skipPhoto} disabled={photoStatus === 'sending'}>
+              {t('photoSkip')}
+            </button>
+          </div>
+        )}
+        {step === 'food' && mode === 'report' && (
+          <div className="step-panel" key="food">
+            <p className="step-label">
+              {t('step')} 3/3 · {t('foodTitle')}
+            </p>
+            <button type="button" className="btn btn-food care-btn" onClick={() => chooseFood('mine')}>
+              <PixelIcon name="bowl" size={18} />
+              <span>
+                {t('foodIHave')}
+                <span className="btn-sub">{t('foodIHaveSub')}</span>
+              </span>
+            </button>
+            <button type="button" className="btn btn-claim care-btn" onClick={() => chooseFood('volunteer')}>
+              <PixelIcon name="bundle" size={18} />
+              <span>
+                {t('foodChoiceVolunteer')}
+                <span className="btn-sub">{t('foodChoiceVolunteerSub')}</span>
+              </span>
+            </button>
+            <button type="button" className="btn btn-ghost-night care-btn" onClick={() => chooseFood('none')}>
+              {t('foodChoiceNone')}
+            </button>
+          </div>
+        )}
         <div className="speak-links">
-          {!forcedTyping ? (
+          {!forcedTyping && (step === 'speak' || mode === 'bed') ? (
             <button className="linkbtn" onClick={() => setTyping((v) => !v)}>
               {typing ? t('holdToSpeak') : t('typeInstead')}
             </button>
@@ -314,10 +450,11 @@ function MyRescue({ id }: { id: string }) {
   const state = useDemo(VIEWER)
   const now = useNow()
   const r = state.rescues.find((x) => x.id === id)
-  return r ? <MyRescueCard r={r} state={state} now={now} /> : null
+  const rkey = sessionStorage.getItem(MY_RKEY)
+  return r ? <MyRescueCard r={r} state={state} now={now} rkey={rkey} /> : null
 }
 
-function MyRescueCard({ r, state, now }: { r: Rescue; state: DemoState; now: number }) {
+function MyRescueCard({ r, state, now, rkey }: { r: Rescue; state: DemoState; now: number; rkey: string | null }) {
   const { lang, t, pick } = useLang()
   const st = rescueStatus(r, state, now)
   const claimer = state.volunteers.find((v) => v.id === r.claimedBy)
@@ -354,6 +491,7 @@ function MyRescueCard({ r, state, now }: { r: Rescue; state: DemoState; now: num
           {st.state === 'escalated' && t('ev_escalated')}
         </p>
         {st.state !== 'closed' && <RiskMeter r={r} now={now} />}
+        {rkey && <FoodPanel r={r} actor={{ kind: 'reporter', key: rkey }} state={state} />}
       </div>
     </section>
   )

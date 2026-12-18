@@ -5,6 +5,7 @@ import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/GeoMap'
 import { Skyline } from '../components/Winter'
+import { FoodPanel, RescuePhoto } from '../components/Care'
 import { Kohra, coldness, thaw } from '../components/Kohra'
 import { PixelIcon, RiskBreakdown, RiskMeter, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
@@ -14,18 +15,22 @@ import { useLang, type StringKey } from '../lib/i18n'
 const VIEWER = { kind: 'control' } as const
 const REAL_STEP_MS = 15 * 60_000
 
-type Ev = { at: number; text: string; kind: 'created' | 'alert' | 'timeout' | 'claimed' | 'closed' | 'escalated' | 'report' | 'released' | 'overdue' }
+type Ev = { at: number; text: string; kind: 'created' | 'alert' | 'timeout' | 'claimed' | 'closed' | 'escalated' | 'report' | 'released' | 'overdue' | 'photo' | 'food' }
 const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'declined']
 
 /** Alert waves are derived from timestamps; claims, releases, merges and closes come from the log. */
 function events(r: Rescue, st: Status, state: DemoState, pick: (b: { hi: string; en: string }) => string, tt: (k: StringKey) => string, now: number): Ev[] {
-  const name = (id?: string) => (id === 'control' ? tt('by_control') : pick(state.volunteers.find((v) => v.id === id)?.name ?? { hi: '?', en: '?' }))
+  const name = (id?: string) => (id === 'control' ? tt('by_control') : id === 'reporter' ? tt('by_reporter') : id === 'words' ? tt('by_words') : pick(state.volunteers.find((v) => v.id === id)?.name ?? { hi: '?', en: '?' }))
   const out: Ev[] = [{ at: r.createdAt, kind: 'created', text: tt('ev_created') }]
   for (const e of r.log) {
     if (e.kind === 'report') out.push({ at: e.at, kind: 'report', text: tt('ev_report') })
     if (e.kind === 'claimed') out.push({ at: e.at, kind: 'claimed', text: `${name(e.by)} ${tt('ev_claimed')}` })
     if (e.kind === 'assigned') out.push({ at: e.at, kind: 'claimed', text: `${name(e.by)} ${tt('ev_assigned')}` })
     if (e.kind === 'released') out.push({ at: e.at, kind: 'released', text: e.by === 'control' ? tt('ev_releasedCtl') : `${name(e.by)} ${tt('ev_released')}` })
+    if (e.kind === 'photo') out.push({ at: e.at, kind: 'photo', text: tt('ev_photo') })
+    if (e.kind === 'food-asked') out.push({ at: e.at, kind: 'food', text: `${tt('ev_foodAsked')} (${name(e.by)})` })
+    if (e.kind === 'food-offered') out.push({ at: e.at, kind: 'food', text: `${name(e.by)} ${tt('ev_foodOffered')}` })
+    if (e.kind === 'food-given') out.push({ at: e.at, kind: 'food', text: `${tt('ev_foodGiven')} (${name(e.by)})` })
     if (e.kind === 'closed') out.push({ at: e.at, kind: 'closed', text: `${tt('ev_closed')}: ${e.outcome ? tt(`out_${e.outcome}`) : ''} (${name(e.by)})` })
   }
   // The current round of alerts, from the last (re)start until a claim or the end of the waves.
@@ -160,6 +165,8 @@ function ControlRoom({ state }: { state: DemoState }) {
                     <a href={googleViewUrl(focus.r.exact)} target="_blank" rel="noreferrer">Google Maps</a>
                   </p>
                 )}
+                <RescuePhoto r={focus.r} viewer={VIEWER} />
+                <FoodPanel r={focus.r} actor={{ kind: 'control' }} state={state} />
                 <h3 className="sub-title">{t('timeline')}</h3>
                 <ol className="timeline">
                   {events(focus.r, focus.st, state, pick, t, now).map((e, i) => (

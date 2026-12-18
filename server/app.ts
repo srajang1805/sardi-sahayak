@@ -1,8 +1,10 @@
 import { Hono, type Context } from 'hono'
-import { ops, redact } from '../src/api/core'
+import { canSeeClose, ops, redact, type Actor } from '../src/api/core'
 import type { GpsFix, Outcome, Viewer } from '../src/api/types'
-import { change, read, restart } from './store'
+import { change, deletePhoto, getPhoto, putPhoto, read, restart } from './store'
 import { allowed, speech } from './voice'
+import { searchDelhi } from './places'
+import { extract } from '../src/api/agent'
 
 /**
  * Sardi Sahayak's API, served at /api next to the app. The rules live in src/api/core.ts
@@ -15,6 +17,8 @@ import { allowed, speech } from './voice'
 
 const OUTCOMES: Outcome[] = ['blanket', 'shelter', 'medical', 'not-found', 'declined']
 const MAX_TEXT = 600
+/** A phone photo after the app shrinks it is ~100–250 KB; base64 adds a third. */
+const MAX_PHOTO_B64 = 700_000
 
 class Bad extends Error {
   readonly status: 400 | 401 | 429
@@ -107,7 +111,9 @@ app.post('/report', async (c) => {
   const weather = { tempC: num(w.tempC, 'tempC'), windKmh: num(w.windKmh, 'windKmh') }
   const mode = b.mode === 'bed' ? 'bed' : 'report'
   const gps = fix(b.gps)
-  const result = await change((s, now) => ops.report(s, now, text, weather, mode, gps))
+  // A place that isn't on the landmark list: look it up on the map (Amazon Location) first.
+  const found = extract(text).landmark ? null : await searchDelhi(text)
+  const result = await change((s, now) => ops.report(s, now, text, weather, mode, gps, found))
   // The reporter gets their own rescue back, without the exact spot (they know where they are).
   return c.json(result.rescue ? { ...result, rescue: redact(result.rescue, { kind: 'reporter' }) } : result)
 })
@@ -134,7 +140,53 @@ app.post('/close', async (c) => {
   const who = actor(c, b.actor)
   const outcome = b.outcome as Outcome
   if (!OUTCOMES.includes(outcome)) throw new Bad('unknown outcome')
-  return c.json(await change((s, now) => ops.close(s, now, id, who, outcome)))
+  const closed = await change((s, now) => ops.close(s, now, id, who, outcome))
+  // The photo was only for finding the person: it goes when the rescue closes.
+  if (closed) await deletePhoto(id)
+  return c.json(closed)
+})
+
+/** The reporter's photo of the person, from the phone that reported (it holds the rescue's key). */
+app.post('/photo', async (c) => {
+  const b = await body(c)
+  const id = str(b.id, 'id')
+  const key = str(b.key, 'key', 100)
+  const image = str(b.image, 'image', MAX_PHOTO_B64)
+  const bytes = Buffer.from(image, 'base64')
+  // JPEG only: the app always sends one, and nothing else is ever served back.
+  if (bytes.length < 1000 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new Bad('a JPEG photo is needed')
+  const ok = await change((s, now) => ops.addPhoto(s, now, id, key))
+  if (!ok) throw new Bad('this rescue cannot take a photo now', 401)
+  await putPhoto(id, bytes)
+  return c.json({ ok: true })
+})
+
+/** The photo, for the coordinator and the volunteer going there (claimed, or bringing food). */
+app.get('/photo/:id', async (c) => {
+  const viewer = viewerOf(c)
+  const id = c.req.param('id')
+  const r = (await read()).rescues.find((x) => x.id === id)
+  if (!r || !canSeeClose(r, viewer)) throw new Bad('not allowed to see this photo', 401)
+  const image = await getPhoto(id)
+  if (!image) return c.json({ error: 'no photo' }, 404)
+  return c.body(new Uint8Array(image), 200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' })
+})
+
+/** Food: ask for it, offer to bring it, or say it was given. */
+app.post('/food', async (c) => {
+  const b = await body(c)
+  const id = str(b.id, 'id')
+  const raw = str(b.actor, 'actor')
+  let a: Actor
+  if (raw === 'control') {
+    requireControl(c)
+    a = { kind: 'control' }
+  } else if (raw === 'reporter') a = { kind: 'reporter', key: str(b.key, 'key', 100) }
+  else a = { kind: 'volunteer', id: raw }
+  if (b.action === 'ask') return c.json(await change((s, now) => ops.askFood(s, now, id, a)))
+  if (b.action === 'offer') return c.json(await change((s, now) => ops.offerFood(s, now, id, a)))
+  if (b.action === 'given') return c.json(await change((s, now) => ops.foodGiven(s, now, id, a)))
+  throw new Bad('unknown food action')
 })
 
 app.post('/duty', async (c) => {

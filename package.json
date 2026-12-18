@@ -16,6 +16,7 @@
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@aws-amplifygen3/db-js": "^1.0.0",
     "@aws-amplifygen3/postgrest-js": "^1.0.0",
+    "@aws-sdk/client-geo-places": "^3.1193.0",
     "@aws-sdk/client-polly": "^3.1192.0",
     "@fontsource/hind": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",

@@ -15,6 +15,8 @@ const ICONS = {
   bundle: ['1,2,10,3', '0,5,12,3', '1,8,10,3', '5,2,2,9'],
   back: ['5,1,2,2', '3,3,2,2', '1,5,10,2', '3,7,2,2', '5,9,2,2'],
   pin: ['3,0,6,1', '2,1,8,1', '1,2,3,5', '8,2,3,5', '4,2,4,1', '4,5,4,2', '2,7,8,1', '3,8,6,1', '4,9,4,1', '5,10,2,2'],
+  camera: ['4,1,4,2', '0,3,12,1', '0,4,1,7', '11,4,1,7', '0,10,12,1', '4,5,4,1', '4,8,4,1', '4,6,1,2', '7,6,1,2', '9,5,1,1'],
+  bowl: ['3,1,1,2', '6,0,1,3', '9,1,1,2', '0,4,12,1', '1,5,10,2', '2,7,8,2', '3,9,6,1', '4,10,4,2'],
   check: ['10,2,2,2', '8,4,2,2', '6,6,2,2', '4,8,2,2', '2,6,2,2', '0,4,2,2'],
 } as const
 
@@ -99,9 +101,13 @@ export function Urgency({ level }: { level: 1 | 2 | 3 }) {
   )
 }
 
-export function rescueHeadline(r: Pick<Rescue, 'landmarkId' | 'people' | 'who'> & { nearKm?: number }, lang: 'hi' | 'en') {
-  const lm = landmarkById(r.landmarkId)
-  const place = lm ? lm.name[lang] : '—'
+/** Where a rescue is, by name: the place found on the map, or the landmark. */
+export function placeLabel(r: Pick<Rescue, 'landmarkId' | 'placeName'>, lang: 'hi' | 'en') {
+  return r.placeName?.[lang] ?? landmarkById(r.landmarkId)?.name[lang] ?? '—'
+}
+
+export function rescueHeadline(r: Pick<Rescue, 'landmarkId' | 'placeName' | 'people' | 'who'> & { nearKm?: number }, lang: 'hi' | 'en') {
+  const place = placeLabel(r, lang)
   // A GPS report away from every known landmark: say how far, rather than "near".
   const km = r.nearKm ?? 0
   if (km > 1) {

@@ -147,6 +147,25 @@ export function change<T>(fn: (s: DemoState, now: number) => T): Promise<T> {
   })
 }
 
+/** The reporter's photo for a rescue. Stored apart from the night's state, read only by /api. */
+export async function putPhoto(rescueId: string, image: Buffer) {
+  const db = await getPool()
+  await db.query(
+    `insert into rescue_photos (rescue_id, image) values ($1, $2)
+     on conflict (rescue_id) do update set image = excluded.image, created_at = now()`,
+    [rescueId, image],
+  )
+}
+export async function getPhoto(rescueId: string): Promise<Buffer | null> {
+  const db = await getPool()
+  const got = await db.query<{ image: Buffer }>('select image from rescue_photos where rescue_id = $1', [rescueId])
+  return got.rows[0]?.image ?? null
+}
+export async function deletePhoto(rescueId: string) {
+  const db = await getPool()
+  await db.query('delete from rescue_photos where rescue_id = $1', [rescueId])
+}
+
 /** Start the night again from the demo seed: every rescue is removed. */
 export function restart(): Promise<void> {
   return tx(async (db) => {
