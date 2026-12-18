@@ -7,7 +7,6 @@ import type { DemoState, Outcome, Rescue, Volunteer as V } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/LazyGeoMap'
 import { Skyline } from '../components/Winter'
 import { FoodPanel, RescuePhoto } from '../components/Care'
-import { Kohra, coldness, thaw } from '../components/Kohra'
 import { NavButton, PixelIcon, RiskMeter, SimNote, StateBand, StockStrip, TopBar, Urgency, fmtClock, placeLabel, rescueHeadline, useAgo } from '../components/ui'
 import { preloadSpeech, primeVoice, speak, stopVoice, useAlerts, useDemo, useGeolocation, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -163,14 +162,13 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
     state: st.state,
     mine: r.claimedBy === id,
     unseen: isOpen(st) && !r.seenBy.includes(id),
+    label: st.state === 'closed' ? '' : r.claimedBy === id && r.exact ? t('mapThem') : placeLabel(r, lang),
   }))
   const myShelter = mine && state.shelters.find((s) => s.id === mine.r.shelterId)
   const route = mine?.r.exact ? [me.at, mine.r.exact, ...(myShelter ? [myShelter.at] : [])] : undefined
 
   return (
     <div className="screen volunteer">
-      {/* On this phone the frost follows the rescue in front of the volunteer. */}
-      <Kohra level={focus && focus.st.state !== 'closed' ? coldness(focus.r, now) : 0} />
       <TopBar>
         <button className="who-chip" onClick={onSwitch} title={t('switchVolunteer')}>
           {pick(me.name)}
@@ -182,23 +180,25 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
           <i aria-hidden="true" />
           {me.onDuty ? t('onDuty') : t('offDuty')}
         </button>
-        <span className="duty-pos">
-          {me.atSource === 'gps' ? (
-            <>
-              {t('gpsTag')} <span className="num">±{me.accuracyM} {t('metres')}</span>
-            </>
-          ) : (
-            t('posDemo')
-          )}
-        </span>
-        {me.onDuty && !alerts.enabled ? (
+        {/* Only what needs doing: sound to switch on, or why to go on duty. */}
+        {me.onDuty && !alerts.enabled && (
           <button className="linkbtn duty-alerts" onClick={turnOnAlerts}>
             {t('alertsEnable')}
           </button>
-        ) : (
-          <span className="duty-pos">{me.onDuty ? t('alertsOn') : t('dutyHintOff')}</span>
         )}
+        {!me.onDuty && <span className="duty-pos">{t('dutyHintOff')}</span>}
       </div>
+      <GeoMap
+        rescues={mapRescues}
+        shelters={state.shelters}
+        pickups={[pickup]}
+        me={me.at}
+        route={route}
+        selectedId={focus?.r.id}
+        onSelect={setSelected}
+        label={t('openRescues')}
+        labelled
+      />
       <main className="vol-main">
         {focus ? (
           <RescueCard key={focus.r.id} row={focus} me={me} state={state} now={now} onClaimed={(rid) => (claimedHere.current = rid)} />
@@ -209,23 +209,18 @@ function VolunteerHome({ id, onSwitch }: { id: string; onSwitch: () => void }) {
           </div>
         )}
       </main>
-      <GeoMap
-        rescues={mapRescues}
-        shelters={state.shelters}
-        pickups={[pickup]}
-        me={me.at}
-        route={route}
-        selectedId={focus?.r.id}
-        onSelect={setSelected}
-        label={t('openRescues')}
-      />
       <main className="vol-main vol-rest">
         <StockStrip pickup={pickup} flash={flash} />
         {open.filter((x) => x !== focus).length > 0 && (
           <RescueList title={t('openRescues')} rows={open.filter((x) => x !== focus)} me={me} onPick={setSelected} />
         )}
         {done.filter((x) => x !== focus).length > 0 && (
-          <RescueList title={t('done')} rows={done.filter((x) => x !== focus).slice(0, 4)} me={me} onPick={setSelected} />
+          <details className="rlist-fold">
+            <summary className="rlist-title">
+              {t('done')} <span className="num">({done.filter((x) => x !== focus).length})</span>
+            </summary>
+            <RescueList title="" rows={done.filter((x) => x !== focus).slice(0, 4)} me={me} onPick={setSelected} />
+          </details>
         )}
         <SimNote />
       </main>
@@ -265,20 +260,6 @@ function spoken(r: Rescue, st: Status, me: V, lang: 'hi' | 'en', km: number, pho
   return parts.filter(Boolean).join(' ')
 }
 
-/** Where this rescue is for this volunteer: 1 alert, 2 on the way, 3 done. */
-function VSteps({ at }: { at: 0 | 1 | 2 }) {
-  const { t } = useLang()
-  return (
-    <ol className="vsteps" aria-label={`${at + 1}/3`}>
-      {[t('vstep1'), t('vstep2'), t('vstep3')].map((l, i) => (
-        <li key={l} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
-          <span className="vsteps-n num">{i < at ? '✓' : i + 1}</span>
-          {l}
-        </li>
-      ))}
-    </ol>
-  )
-}
 
 function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state: DemoState; now: number; onClaimed: (id: string) => void }) {
   const { lang, t, pick } = useLang()
@@ -293,10 +274,8 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
   const current = activeClaim(me.id, state)
   const busy = !!current && current.id !== r.id
   const noStock = (pickup?.stock ?? 0) <= 0
-  const alertingMe = st.alerted.some((v) => v.id === me.id)
   const ago = useAgo()
   const photo = !!r.photoAt && !r.photoGone && canSeePhoto(r, { kind: 'volunteer', id: me.id }, state)
-  const step: 0 | 1 | 2 | null = isOpen(st) ? 0 : isMine && st.state === 'claimed' ? 1 : st.state === 'closed' && isMine ? 2 : null
 
   async function run(fn: () => Promise<unknown>) {
     setPending(true)
@@ -328,12 +307,8 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
   return (
     <article className={`paper rescue-card${st.state === 'closed' ? ' is-closed' : ''}`} aria-labelledby={`h-${r.id}`}>
       <StateBand state={st.state} right={right} />
-      {st.state === 'claimed' && st.overdue && <div className="band band-overdue">{t('overdue')}</div>}
-      {alertingMe && <div className="alert-strip" role="status">{t('alertingYou')}</div>}
-      {step !== null && <VSteps at={step} />}
       {st.state !== 'closed' && <RescuePhoto r={r} viewer={{ kind: 'volunteer', id: me.id }} state={state} hero />}
       <div className="paper-body">
-        {isMine && st.state === 'claimed' && <span className="stamp" aria-hidden="true">{t('stamped')}</span>}
         <div className="card-head">
           <h2 id={`h-${r.id}`} className="paper-title">
             {rescueHeadline(r, lang)}
@@ -370,7 +345,7 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
             </span>
           </li>
         </ul>
-        {st.state !== 'closed' && <RiskMeter r={r} now={now} />}
+        {st.state !== 'closed' && <RiskMeter r={r} now={now} slim />}
 
         {isMine && r.transcript && (
           <blockquote className="heard">
@@ -397,7 +372,6 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
               {pending ? t('claiming') : t('claim')}
               {!pending && <span className="btn-sub">{t('claimSub')}</span>}
             </button>
-            {!busy && !noStock && <p className="paper-note small">{t('exactAfterClaim')}</p>}
             {busy && <p className="paper-note">{t('busy')}</p>}
             {noStock && !busy && <p className="paper-error">{t('noStock')}</p>}
           </>
@@ -406,17 +380,22 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
         {isMine && st.state === 'claimed' && (
           <>
             {st.overdue && <p className="paper-error">{t('overdueHint')}</p>}
+            <div className={shelter && r.exact ? 'nav-pair' : 'nav-one'}>
             {r.exact && <NavButton to={r.exact} from={me.at} label={t('navToPerson')} />}
-            <p className="paper-note">{t('takeBlanket')}</p>
             {shelter && (
-              <div className="shelter-line">
-                <PixelIcon name="house" size={14} />
-                <span>
-                  {t('shelterFor')}: <b>{pick(shelter.name)}</b> · <span className="num">{shelter.free}</span> {t('bedsFree')} <span className="sim-tag">{t('simulated')}</span>
-                </span>
-              </div>
+              <NavButton
+                to={shelter.at}
+                from={r.exact ?? me.at}
+                label={t('navToShelter')}
+                variant="ghost"
+                sub={
+                  <>
+                    {pick(shelter.name).replace(/^(night shelter|रैन बसेरा)[,:]?\s*/i, '')} · <span className="num">{shelter.free}</span> {t('bedsFree')} <span className="sim-tag">{t('simulated')}</span>
+                  </>
+                }
+              />
             )}
-            {shelter && <NavButton to={shelter.at} from={r.exact ?? me.at} label={t('navToShelter')} variant="ghost" />}
+            </div>
 
             <fieldset className="outcomes" disabled={pending}>
               <legend>{t('howEnded')}</legend>
@@ -424,23 +403,19 @@ function RescueCard({ row, me, state, now, onClaimed }: { row: Row; me: V; state
                 <button
                   key={o}
                   className={`btn outcome outcome-${o}`}
-                  onClick={(e) => {
-                    if (o === 'blanket' || o === 'shelter') thaw(e.clientX, e.clientY)
-                    run(() => api.close(r.id, me.id, o))
-                  }}
+                  onClick={() => run(() => api.close(r.id, me.id, o))}
                 >
                   {t(`out_${o}`)}
                 </button>
               ))}
             </fieldset>
 
-            <button className="linkbtn linkbtn-ink" onClick={() => run(() => api.release(r.id, me.id))} disabled={pending}>
+            <button className="linkbtn linkbtn-ink" onClick={() => run(() => api.release(r.id, me.id))} disabled={pending} title={t('releaseHint')}>
               {t('release')}
             </button>
-            <p className="paper-note small">{t('releaseHint')}</p>
           </>
         )}
-        <FoodPanel r={r} actor={{ kind: 'volunteer', id: me.id }} state={state} from={me.at} />
+        {r.food && <FoodPanel r={r} actor={{ kind: 'volunteer', id: me.id }} state={state} from={me.at} />}
         {msg && <p className="paper-error" role="alert">{msg}</p>}
       </div>
     </article>
@@ -451,7 +426,7 @@ function RescueList({ title, rows, me, onPick }: { title: string; rows: Row[]; m
   const { lang, t } = useLang()
   return (
     <section className="rlist">
-      <h3 className="rlist-title">{title}</h3>
+      {title && <h3 className="rlist-title">{title}</h3>}
       <ul>
         {rows.map(({ r, st }) => {
           const unseen = isOpen(st) && !r.seenBy.includes(me.id)

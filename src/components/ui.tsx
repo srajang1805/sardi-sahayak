@@ -154,14 +154,14 @@ export function googleNavUrl(to: LatLng, from?: LatLng) {
 
 export const googleViewUrl = (at: LatLng) => `https://www.google.com/maps/search/?api=1&query=${at.lat.toFixed(6)},${at.lng.toFixed(6)}`
 
-export function NavButton({ to, from, label, variant = 'primary' }: { to: LatLng; from?: LatLng; label: string; variant?: 'primary' | 'ghost' }) {
+export function NavButton({ to, from, label, variant = 'primary', sub }: { to: LatLng; from?: LatLng; label: string; variant?: 'primary' | 'ghost'; sub?: ReactNode }) {
   const { t } = useLang()
   return (
     <a className={`btn btn-nav btn-nav-${variant}`} href={googleNavUrl(to, from)} target="_blank" rel="noreferrer">
       <PixelIcon name="pin" size={16} />
       <span className="btn-nav-text">
         {label}
-        <span className="btn-sub">{t('inGoogleMaps')}</span>
+        <span className="btn-sub">{sub ?? t('inGoogleMaps')}</span>
       </span>
     </a>
   )
@@ -171,7 +171,7 @@ export function NavButton({ to, from, label, variant = 'primary' }: { to: LatLng
  * Time-to-danger meter: twelve pixel cells that drain as the estimated window runs out.
  * The number drives the order of rescues; the label keeps it honest as an estimate.
  */
-export function RiskMeter({ r, now, compact }: { r: Pick<Rescue, 'createdAt' | 'windowMin' | 'medical' | 'feelsC'>; now: number; compact?: boolean }) {
+export function RiskMeter({ r, now, compact, slim }: { r: Pick<Rescue, 'createdAt' | 'windowMin' | 'medical' | 'feelsC'>; now: number; compact?: boolean; slim?: boolean }) {
   const { lang, t } = useLang()
   const weather = useWeather()
   const left = minutesLeft(r, now)
@@ -190,7 +190,7 @@ export function RiskMeter({ r, now, compact }: { r: Pick<Rescue, 'createdAt' | '
           <i key={i} className={i < Math.ceil(frac * 12) ? 'on' : ''} />
         ))}
       </div>
-      <p className="risk-sub">
+      {slim ? <p className="risk-sub">{t('riskNote')}</p> : <p className="risk-sub">
         {t('feelsLike')} <span className="num">{r.feelsC}°C</span>
         {/* Only at night: in the daytime the next sunrise is tomorrow and the number misleads. */}
         {toSunrise > 0 && toSunrise < 14 * 60 && (
@@ -201,7 +201,7 @@ export function RiskMeter({ r, now, compact }: { r: Pick<Rescue, 'createdAt' | '
         )}
         {' · '}
         {t('riskNote')}
-      </p>
+      </p>}
     </div>
   )
 }

@@ -1,12 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import { api, controlPin } from '../api'
-import { CLAIM_TIMEOUT_STEPS, ineligibleReason, rescueStatus, type Status } from '../api/escalation'
+import { CLAIM_TIMEOUT_STEPS, distanceKm, ineligibleReason, rescueStatus, type Status } from '../api/escalation'
 import { DEMO_STEP_MS } from '../api/seed'
 import type { DemoState, Outcome, Rescue } from '../api/types'
 import { GeoMap, type MapRescue } from '../components/LazyGeoMap'
-import { Skyline } from '../components/Winter'
 import { FoodPanel, RescuePhoto } from '../components/Care'
-import { Kohra, coldness, thaw } from '../components/Kohra'
 import { PixelIcon, RiskBreakdown, RiskMeter, SimNote, StateBand, TopBar, Urgency, fmtClock, googleViewUrl, rescueHeadline } from '../components/ui'
 import { useDemo, useNow } from '../lib/hooks'
 import { minutesLeft } from '../api/risk'
@@ -99,7 +97,6 @@ function ControlRoom({ state }: { state: DemoState }) {
   const mapRescues: MapRescue[] = rows.map(({ r, st }) => ({ id: r.id, urgency: r.urgency, area: r.area, exact: r.exact, accuracyM: r.accuracyM, state: st.state, mine: false, unseen: st.state === 'waiting' && r.seenBy.length === 0 }))
   const base = `${location.origin}${location.pathname}`
   // The frost follows whichever open rescue is closest to its danger time.
-  const frost = Math.max(0, ...rows.filter((x) => x.st.state !== 'closed').map((x) => coldness(x.r, now)))
 
   return (
     <div className="screen control">
@@ -107,7 +104,6 @@ function ControlRoom({ state }: { state: DemoState }) {
       <div className="ctl-grid">
         <section className="ctl-map">
           {/* Frost lives on the map only, so it never sits on the text people act on. */}
-          <Kohra level={frost} depth={0.16} contained className="kohra-map" />
           <GeoMap tall rescues={mapRescues} shelters={state.shelters} pickups={state.pickups} selectedId={focus?.r.id} onSelect={setSelected} label={t('openRescues')} />
         </section>
 
@@ -152,17 +148,16 @@ function ControlRoom({ state }: { state: DemoState }) {
               <StateBand state={focus.st.state} right={focus.r.id} />
               <div className="paper-body">
                 <h2 className="paper-title">{rescueHeadline(focus.r, lang)}</h2>
+                {focus.st.state !== 'closed' && <Actions key={focus.r.id} r={focus.r} st={focus.st} state={state} />}
                 {focus.st.state !== 'closed' && <RiskMeter r={focus.r} now={now} />}
                 <RiskBreakdown r={focus.r} />
                 <blockquote className="heard"><span>{t('heard')}</span>“{focus.r.transcript}”</blockquote>
                 {focus.r.exact && (
                   <p className="geo-line">
-                    <span className="num">{focus.r.exact.lat.toFixed(5)}, {focus.r.exact.lng.toFixed(5)}</span>
                     <span className="tag tag-gps">
                       {focus.r.source === 'gps' ? <>{t('gpsTag')} <span className="num">±{focus.r.accuracyM ?? '?'} {t('metres')}</span></> : t('landmarkTag')}
                     </span>
-                    <a href={`https://www.openstreetmap.org/?mlat=${focus.r.exact.lat}&mlon=${focus.r.exact.lng}#map=18/${focus.r.exact.lat}/${focus.r.exact.lng}`} target="_blank" rel="noreferrer">OpenStreetMap</a>
-                    <a href={googleViewUrl(focus.r.exact)} target="_blank" rel="noreferrer">Google Maps</a>
+                    <a href={googleViewUrl(focus.r.exact)} target="_blank" rel="noreferrer" title={`${focus.r.exact.lat.toFixed(5)}, ${focus.r.exact.lng.toFixed(5)}`}>{t('inGoogleMaps')}</a>
                   </p>
                 )}
                 <RescuePhoto r={focus.r} viewer={VIEWER} state={state} />
@@ -176,7 +171,6 @@ function ControlRoom({ state }: { state: DemoState }) {
                     </li>
                   ))}
                 </ol>
-                {focus.st.state !== 'closed' && <Actions r={focus.r} st={focus.st} state={state} />}
               </div>
             </article>
           )}
@@ -210,6 +204,8 @@ function ControlRoom({ state }: { state: DemoState }) {
               ))}
             </ul>
           </section>
+          <details className="demo-box">
+            <summary className="sub-title">{t('demoControls')}</summary>
           <section>
             <h3 className="sub-title">{t('openScreens')}</h3>
             <ul className="link-list">
@@ -220,8 +216,7 @@ function ControlRoom({ state }: { state: DemoState }) {
             </ul>
           </section>
 
-          <section className="demo-box">
-            <h3 className="sub-title">{t('demoControls')}</h3>
+          <section>
             <label className="field">
               <span>{t('stepLabel')}</span>
               <select value={state.stepMs} onChange={(e) => api.setStep(Number(e.target.value))}>
@@ -247,8 +242,7 @@ function ControlRoom({ state }: { state: DemoState }) {
               )}
             </div>
           </section>
-          <p className="kohra-note">{t('kohraNote')}</p>
-          <Skyline className="sky-side" />
+          </details>
           <SimNote />
         </aside>
       </div>
@@ -256,11 +250,10 @@ function ControlRoom({ state }: { state: DemoState }) {
   )
 }
 
-/** What the coordinator can do: hand an open rescue to a volunteer, pull back a stuck claim, or record how it ended. */
+/** What the coordinator can do, one tap each: hand an open rescue to a volunteer (nearest first),
+ * pull back a stuck claim, or record how it ended. */
 function Actions({ r, st, state }: { r: Rescue; st: Status; state: DemoState }) {
   const { t, pick } = useLang()
-  const [who, setWho] = useState('')
-  const [outcome, setOutcome] = useState<Outcome>('blanket')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const run = async (fn: () => Promise<unknown>) => {
@@ -269,38 +262,34 @@ function Actions({ r, st, state }: { r: Rescue; st: Status; state: DemoState }) 
     await fn()
     setBusy(false)
   }
-  const options = state.volunteers.map((v) => ({ v, why: ineligibleReason(v, r, state) }))
-  const firstFree = options.find((o) => o.why === null)?.v.id ?? ''
-  const pickWho = who || firstFree
+  const free = state.volunteers
+    .filter((v) => ineligibleReason(v, r, state) === null)
+    .map((v) => ({ v, km: distanceKm(v.at, r.exact ?? r.area) }))
+    .sort((a, b) => a.km - b.km)
 
   return (
     <section className="actions" aria-label={t('actions')}>
-      <h3 className="sub-title">{t('actions')}</h3>
       {!r.claimedBy ? (
-        <div className="action-row">
-          <label className="field">
-            <span>{t('assignTo')}</span>
-            <select value={pickWho} onChange={(e) => setWho(e.target.value)} disabled={busy}>
-              {options.map(({ v, why }) => (
-                <option key={v.id} value={v.id} disabled={why === 'no-stock' || why === 'busy'}>
-                  {pick(v.name)}
-                  {why ? ` (${t(`why_${why}`)})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="btn btn-done"
-            disabled={busy || !pickWho}
-            onClick={() =>
-              run(async () => {
-                const res = await api.claim(r.id, pickWho, 'control')
-                if (!res.ok) setMsg(t(res.reason === 'no-stock' ? 'noStock' : res.reason === 'busy' ? 'busy' : 'goneNow'))
-              })
-            }
-          >
-            {t('assign')}
-          </button>
+        <div className="action-group">
+          <span className="action-label">{t('assignTo')}</span>
+          <div className="action-btns">
+            {free.length === 0 && <span className="paper-note">{t('nobodyFree')}</span>}
+            {free.map(({ v, km }) => (
+              <button
+                key={v.id}
+                className="btn btn-done btn-assign"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const res = await api.claim(r.id, v.id, 'control')
+                    if (!res.ok) setMsg(t(res.reason === 'no-stock' ? 'noStock' : res.reason === 'busy' ? 'busy' : 'goneNow'))
+                  })
+                }
+              >
+                {pick(v.name)} <span className="num">· {km.toFixed(1)} {t('km')}</span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.release(r.id, 'control'))}>
@@ -308,27 +297,20 @@ function Actions({ r, st, state }: { r: Rescue; st: Status; state: DemoState }) 
           {st.overdue ? ` · ${t('overdue')}` : ''}
         </button>
       )}
-      <div className="action-row">
-        <label className="field">
-          <span>{t('closeAs')}</span>
-          <select value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)} disabled={busy}>
-            {OUTCOMES.map((o) => (
-              <option key={o} value={o}>
-                {t(`out_${o}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="btn btn-ghost"
-          disabled={busy}
-          onClick={(e) => {
-            if (outcome === 'blanket' || outcome === 'shelter') thaw(e.clientX, e.clientY)
-            run(() => api.close(r.id, 'control', outcome))
-          }}
-        >
-          {t('closeBtn')}
-        </button>
+      <div className="action-group">
+        <span className="action-label">{t('closeAs')}</span>
+        <div className="action-btns">
+          {OUTCOMES.map((o) => (
+            <button
+              key={o}
+              className="btn btn-ghost btn-close-as"
+              disabled={busy}
+              onClick={() => run(() => api.close(r.id, 'control', o))}
+            >
+              {t(`out_${o}`)}
+            </button>
+          ))}
+        </div>
       </div>
       {msg && <p className="paper-error" role="alert">{msg}</p>}
     </section>

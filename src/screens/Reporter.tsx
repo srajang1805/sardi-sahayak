@@ -281,7 +281,7 @@ export function Reporter() {
         {/* As soon as the phone has a fix, show it: the reporter sees where help will come. */}
         {!myId && hereBeacon && (
           <div className="rep-map">
-            <GeoMap compact rescues={NO_RESCUES} label={t('youAreHere')} beacon={hereBeacon} />
+            <GeoMap compact labelled rescues={NO_RESCUES} label={t('youAreHere')} beacon={hereBeacon} />
           </div>
         )}
         {turns.length === 0 && !myId && !geo.fix && <Skyline className="sky-talk" />}
@@ -516,6 +516,7 @@ function MyRescueCard({ r, state, now, rkey }: { r: Rescue; state: DemoState; no
         <GeoMap
           key={coming?.id ?? 'none'}
           compact
+          labelled
           rescues={NO_RESCUES}
           label={t('spotMap')}
           beacon={beacon}
