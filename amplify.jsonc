@@ -1,5 +1,5 @@
 {
-  "name": "kbx587b2fr",
+  "name": "sardi-sahayak",
   "env": {
     "production": {},
     "preview": {}
@@ -11,7 +11,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "kbx587b2fr",
+      "appName": "Sardi Sahayak",
       "emailAndPassword": {
         "enabled": true
       }
