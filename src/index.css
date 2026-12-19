@@ -3511,3 +3511,82 @@ details.demo-box .kohra-note {
 .volunteer .vol-main:not(.vol-rest) {
   padding-top: var(--s3);
 }
+
+/* ==== Calm night: the app screens (reporter, volunteer, control) ====
+   Testers found the indigo and madder red stressful. The phone screens are used at night,
+   often in a hurry, so they sit on warm charcoal with sage for action and a muted
+   terracotta for urgency: still clear, never shouting. The landing page keeps its quilt. */
+:root:has(.screen) {
+  --night: #1c1916;
+  --night-2: #23201c;
+  --ash: #302b25;
+  --ash-2: #544a3f;
+  --indigo: #465f55; /* sage: the main action and titles */
+  --roast: #7d4a35;
+  --shell: #cfa868;
+  --glow: #d4a95a; /* softer turmeric */
+  --flame: #ede4d3;
+  --ember: #a8604a; /* terracotta, in place of madder red */
+  --ember-ink: #fbf5ec;
+  --paper: #f1e9da;
+  --paper-2: #e4dac8;
+  --ink: #2b241d;
+  --ink-2: #5d5245;
+  --soft: #b8ad9b;
+  --cold: #a9c2c9;
+  --buti-strip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Crect width='28' height='28' fill='%23e4dac8'/%3E%3Cg transform='translate%2814.0 14.0%29'%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%280%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%2860%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%28120%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%28180%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%28240%29'/%3E%3Cellipse rx='2.6' ry='5.6' cy='-5.6' fill='%23a8694f' transform='rotate%28300%29'/%3E%3Ccircle r='2.4' fill='%23465f55'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23a8694f'/%3E%3Ccircle cx='0' cy='28' r='1.4' fill='%23a8694f'/%3E%3Ccircle cx='28' cy='0' r='1.4' fill='%23a8694f'/%3E%3Ccircle cx='28' cy='28' r='1.4' fill='%23a8694f'/%3E%3C/svg%3E");
+}
+:root:has(.screen) {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 23px, rgb(237 228 211 / 0.025) 23px 24px),
+    repeating-linear-gradient(-45deg, transparent 0 23px, rgb(237 228 211 / 0.025) 23px 24px),
+    var(--night);
+  background-attachment: fixed;
+}
+.screen .band-escalated,
+.screen .band-overdue,
+.screen .pill-escalated {
+  background: repeating-linear-gradient(-45deg, var(--ember) 0 8px, #995541 8px 16px);
+}
+.screen .facts .fact-medical {
+  background: #8c4634;
+}
+.screen .risk-cells i {
+  background: #2a2621;
+  box-shadow: inset 0 2px rgb(237 228 211 / 0.18);
+}
+.screen .risk-low .risk-cells i.on {
+  box-shadow: inset 0 2px #e8b8a4;
+}
+/* Map: warm, quiet tiles so the lamps and name tags lead. */
+.screen .geo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) sepia(0.55) saturate(0.45) brightness(0.85) contrast(0.82);
+}
+.screen .geo-label:not(.geo-label-mine):not(.geo-label-beacon):not(.geo-label-helper) {
+  background: rgb(28 25 22 / 0.9);
+}
+/* The person's tag sits above their lamp, clear of the blanket point and shelters beside it. */
+.geo-label-mine,
+.geo-label-beacon {
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+}
+.screen .paper-error {
+  color: #8c4634;
+}
+.screen .risk-out .risk-text {
+  color: #e8ad97;
+}
+.screen .risk-out .risk-cells {
+  animation: none;
+}
+.screen .geo-label-me {
+  color: var(--flame);
+  border-color: var(--soft);
+}
+.screen .geo-label-helper {
+  background: var(--indigo);
+  border-color: #7d9a8e;
+}
